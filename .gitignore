@@ -1,0 +1,6 @@
+# Generated reports contain host names, IPs and serial numbers - never commit them
+*.xlsx
+S2D-Upgrade-Readiness_*
+S2D-SpaceSync_*
+*-report*.html
+Logs/

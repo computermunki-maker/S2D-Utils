@@ -1,0 +1,2029 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<script src="s2d-catalogue.js"></script>
+<title>S2D Server Sizer</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: platform + workload inputs left, sticky recommended build right; network design, BOM and planner export full width below */
+:root{
+  --bg:#EDF1F0; --surface:#FFFFFF; --sunk:#E2E8E6; --ink:#14201C; --muted:#56655F; --line:#C9D3CF;
+  --accent:#1D5DBE; --accent-ink:#FFFFFF; --focus:#1D5DBE;
+  --ok:#1B7646; --warn:#9A5D06; --bad:#B0261E;
+  --ok-bg:#E1F1E8; --warn-bg:#F8EEDB; --bad-bg:#F8E2E0; --info-bg:#E3EAF6;
+  --track:#E6ECEA;
+  --feedA:#A3366E; --feedB:#1D5DBE; --dev-server:#2E6A8E; --dev-net:#14201C; --dev-ups:#9A5D06; --dev-batt:#6E5A33; --dev-pass:#B9C4C0; --dev-blank:#E2E8E6; --dev-ink:#FFFFFF;
+  --f-display:"IBM Plex Sans Condensed","Arial Narrow",system-ui,sans-serif;
+  --f-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Consolas,"Courier New",monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0E1412; --surface:#161F1C; --sunk:#1D2824; --ink:#E2EBE7; --muted:#93A39D; --line:#2B3934;
+  --accent:#6EA1EE; --accent-ink:#0B1220; --focus:#8DB6F3;
+  --ok:#52C48C; --warn:#E3A647; --bad:#F27A6F;
+  --ok-bg:#16301F; --warn-bg:#33270F; --bad-bg:#3A1A17; --info-bg:#182438; --track:#212C28;
+  --feedA:#E07AAE; --feedB:#6EA1EE; --dev-server:#3F86B0; --dev-net:#C9D6D1; --dev-ups:#D9982E; --dev-batt:#9C8456; --dev-pass:#3A4944; --dev-blank:#1D2824; --dev-ink:#0B1210;
+  color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#0E1412; --surface:#161F1C; --sunk:#1D2824; --ink:#E2EBE7; --muted:#93A39D; --line:#2B3934;
+  --accent:#6EA1EE; --accent-ink:#0B1220; --focus:#8DB6F3;
+  --ok:#52C48C; --warn:#E3A647; --bad:#F27A6F;
+  --ok-bg:#16301F; --warn-bg:#33270F; --bad-bg:#3A1A17; --info-bg:#182438; --track:#212C28;
+  --feedA:#E07AAE; --feedB:#6EA1EE; --dev-server:#3F86B0; --dev-net:#C9D6D1; --dev-ups:#D9982E; --dev-batt:#9C8456; --dev-pass:#3A4944; --dev-blank:#1D2824; --dev-ink:#0B1210;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:14px;line-height:1.5;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 48px}
+a{color:var(--accent)}
+.wrap{max-width:1280px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+header.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;border-bottom:2px solid var(--ink);padding-bottom:12px}
+h1{font-family:var(--f-display);font-weight:700;font-size:30px;letter-spacing:-.01em;margin:0;line-height:1.1;text-wrap:balance}
+h1 small{display:block;font-family:var(--f-mono);font-weight:400;font-size:12px;color:var(--muted);letter-spacing:.02em;margin-top:4px}
+.sibling{font-family:var(--f-mono);font-size:12.5px;display:flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:4px;padding:6px 10px;background:var(--surface);text-decoration:none;color:var(--ink)}
+.sibling:hover{border-color:var(--accent)}
+h2{font-family:var(--f-display);font-weight:600;font-size:17px;margin:0;letter-spacing:.01em}
+h3{font-family:var(--f-display);font-weight:600;font-size:14px;margin:0}
+.eyebrow{font-family:var(--f-mono);font-size:11px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:20px;align-items:start}
+@media (max-width:1020px){.grid{grid-template-columns:minmax(0,1fr)}}
+.col{display:flex;flex-direction:column;gap:20px;min-width:0}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:16px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.panel-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+.field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.field.wide{grid-column:span 2}
+@media (max-width:420px){.field.wide{grid-column:auto}}
+.field label{font-size:12px;font-weight:500;color:var(--muted)}
+.field .hint{font-size:11.5px;color:var(--muted)}
+.check{flex-direction:row;align-items:center;gap:8px;padding-top:20px}
+.check input{width:auto}
+input,select,textarea{font:inherit;font-size:14px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:7px 8px;width:100%;min-width:0}
+input[type=number]{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+textarea{font-family:var(--f-mono);font-size:12px;resize:vertical}
+input:focus-visible,select:focus-visible,button:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+input:disabled{opacity:.4}
+.btn{font:inherit;font-size:13px;font-weight:500;padding:7px 12px;border-radius:4px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;white-space:nowrap;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{border-color:var(--ink)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.derived{font-family:var(--f-mono);font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums;display:flex;flex-wrap:wrap;gap:6px 18px}
+.derived b{color:var(--ink);font-weight:500}
+.platforms{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}
+.plat{display:flex;flex-direction:column;gap:2px;text-align:left;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:4px;background:var(--surface);color:var(--ink);cursor:pointer}
+.plat:hover{border-color:var(--ink)}
+.plat[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);background:var(--info-bg)}
+.plat b{font-family:var(--f-display);font-size:14px;font-weight:600}
+.plat span{font-family:var(--f-mono);font-size:11px;color:var(--muted)}
+.plat-group{font-family:var(--f-mono);font-size:11px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);grid-column:1/-1;margin-top:4px}
+/* build card */
+.ledger{position:sticky;top:calc(env(safe-area-inset-top,0px) + 12px)}
+@media (max-width:1020px){.ledger{position:static}}
+.headline{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.headline .n{font-family:var(--f-display);font-size:40px;font-weight:700;line-height:1}
+.headline .what{font-family:var(--f-display);font-size:18px;font-weight:600}
+.headline .sub{font-family:var(--f-mono);font-size:12px;color:var(--muted);width:100%}
+dl.spec{margin:0;display:grid;grid-template-columns:96px minmax(0,1fr);gap:0}
+dl.spec dt,dl.spec dd{margin:0;padding:7px 0;border-bottom:1px dashed var(--line)}
+dl.spec dt{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);padding-top:9px}
+dl.spec dd{font-size:13px;min-width:0;overflow-wrap:anywhere}
+dl.spec dd .m{font-family:var(--f-mono);font-size:12px;color:var(--muted);display:block}
+.meters{display:flex;flex-direction:column;gap:10px}
+.meter .lab{display:flex;justify-content:space-between;gap:8px;font-size:12.5px}
+.meter .lab span:last-child{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+.meter .track{height:8px;background:var(--track);border-radius:4px;overflow:hidden;margin-top:4px}
+.meter .fill{height:100%;border-radius:4px}
+.meter .sub{font-family:var(--f-mono);font-size:11px;color:var(--muted);margin-top:3px}
+.ok{background:var(--ok)}.warn{background:var(--warn)}.bad{background:var(--bad)}
+ul.notes{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+ul.notes li{font-size:12.5px;padding:7px 10px;border-radius:4px;border-left:3px solid}
+ul.notes li.bad{background:var(--bad-bg);border-color:var(--bad)}
+ul.notes li.warn{background:var(--warn-bg);border-color:var(--warn)}
+ul.notes li.info{background:var(--info-bg);border-color:var(--accent)}
+/* tables */
+.tablewrap{overflow-x:auto}
+table.t{border-collapse:collapse;width:100%;min-width:760px}
+table.t th{text-align:left;font-size:11px;font-weight:500;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:7px 8px;border-bottom:1px solid var(--ink);white-space:nowrap}
+table.t td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top;font-size:13px}
+table.t td.q{font-family:var(--f-mono);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;font-weight:500}
+table.t th.q{text-align:right}
+table.t td.n{color:var(--muted);font-size:12px}
+table.t tr.cat td{background:var(--sunk);font-family:var(--f-display);font-weight:600;font-size:12.5px;letter-spacing:.03em;text-transform:uppercase;border-bottom:0;padding-block:5px}
+.cols2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.netcard{border:1px solid var(--line);border-radius:4px;padding:12px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.netcard p{margin:0;font-size:13px}
+.netcard .m{font-family:var(--f-mono);font-size:12px;color:var(--muted)}
+.ports{display:flex;flex-wrap:wrap;gap:3px;margin-top:4px}
+.ports i{display:block;width:12px;height:12px;border-radius:2px;border:1px solid var(--line);background:var(--track)}
+.ports i.u{background:var(--accent);border-color:var(--accent)}
+.ports i.l{background:var(--ink);border-color:var(--ink)}
+.toast{font-size:12px;color:var(--ok);min-width:60px}
+footer{font-size:12px;color:var(--muted);max-width:95ch}
+.tbtn{font:inherit;font-size:13px;font-weight:500;padding:9px 14px;background:none;border:0;border-bottom:2px solid transparent;color:var(--muted);cursor:pointer}
+.tbtn[aria-selected=true]{color:var(--ink);border-bottom-color:var(--accent)}
+pre.code{margin:0;background:#101916;color:#D5E1DC;font-family:var(--f-mono);font-size:12.5px;line-height:1.55;padding:14px 16px;border-radius:4px;overflow:auto;max-height:560px}
+.rackwrap{overflow-x:auto;border:1px solid var(--line);border-radius:4px;background:var(--sunk);padding:12px}
+.rackwrap svg{display:block;margin:0 auto;max-width:none}
+.r-frame{fill:var(--surface);stroke:var(--ink);stroke-width:2}
+.r-u{fill:var(--muted);font:9.5px var(--f-mono)}
+.r-t{font:600 11px var(--f-body)}
+.r-s{font:10px var(--f-mono)}
+.r-h{fill:var(--ink);font:600 13px var(--f-display)}
+.r-m{fill:var(--muted);font:10.5px var(--f-mono)}
+.r-blank{fill:url(#rkBlank);stroke:var(--line)}
+.r-pdu{stroke:none}
+.hatch{fill:var(--dev-pass)}
+.powergrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:900px){.powergrid{grid-template-columns:minmax(0,1fr)}}
+ol.bp{margin:0;padding-left:18px;font-size:12.5px;display:flex;flex-direction:column;gap:4px}
+details.imp > summary{cursor:pointer;list-style:none;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+details.imp > summary::-webkit-details-marker{display:none}
+details.imp > summary h2{margin:0}
+details.imp[open] > summary{margin-bottom:10px}
+details.imp textarea{width:100%;box-sizing:border-box;font:12px var(--f-mono);border:1px solid var(--line);border-radius:4px;background:var(--surface);color:var(--ink);padding:8px;resize:vertical}
+.wl-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.upg-cur{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:13px;margin:0 0 12px}
+.upg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-top:12px}
+.upg{border:1px solid var(--line);border-radius:6px;padding:12px 14px;background:var(--surface);display:flex;flex-direction:column;gap:8px}
+.upg.rec{border-color:var(--ok);box-shadow:inset 0 0 0 1px var(--ok)}
+.upg h3{margin:0;font:600 15px var(--f-display);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.utag{font:600 11px var(--f-body);padding:2px 8px;border-radius:999px}
+.utag.ok{background:var(--ok-bg);color:var(--ok)}.utag.warn{background:var(--warn-bg);color:var(--warn)}.utag.bad{background:var(--bad-bg);color:var(--bad)}.utag.info{background:var(--info-bg);color:var(--accent)}
+.upg dl{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;margin:0;font-size:12.5px}.upg dt{color:var(--muted)}.upg dd{margin:0}
+.upg .m{color:var(--muted);font-size:11.5px;margin-left:4px}
+.upg ol{margin:0;padding-left:18px;font-size:12.5px;display:flex;flex-direction:column;gap:3px}
+.upg .why{font-size:12.5px;margin:0}
+.upg .acts{margin-top:auto;display:flex;gap:8px;flex-wrap:wrap}
+.upg.wide{grid-column:1/-1}
+.tw{overflow-x:auto}
+.upg-tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+.upg-tbl th{text-align:left;font-weight:600;color:var(--muted);padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+.upg-tbl td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.upg-tbl .n{text-align:right;white-space:nowrap}
+.upg-tbl .m{display:block;margin-left:0}
+.upg-tbl tr.g td{font:600 11px var(--f-body);text-transform:uppercase;letter-spacing:.05em;color:var(--muted);background:var(--sunk, rgba(127,127,127,.08));padding:5px 8px}
+.upg-tbl tr.rec td{background:var(--ok-bg)}
+.upg-tbl tr.nofit td{color:var(--muted)}
+#upgNote{font-size:12.5px;color:var(--muted);margin:0}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <h1>S2D Server Sizer<small>Workload or imported cluster → Dell, HPE, Lenovo, Fujitsu or Azure build: nodes, drives, NICs, switching, optics, BOM and upgrade options</small></h1>
+    <a class="sibling" id="plannerLink" href="s2d-space-planner.html" target="_blank" rel="noopener">Open S2D Space Planner ↗</a>
+  </header>
+
+  <details class="panel imp" id="wlImportBox" open>
+    <summary><h2>Import a cluster → Suggest upgrade</h2><span class="eyebrow">paste the export from Test-S2DUpgradeReadiness.ps1 (any server make)</span></summary>
+    <textarea id="wlImportText" rows="4" placeholder="Paste the export from the readiness report (Export to S2D Space Planner and Server Sizer → Copy export) or the contents of the -sizing.json file" aria-label="Cluster export"></textarea>
+    <div class="wl-row"><button class="btn primary" type="button" id="wlImportBtn">Apply workload</button><span id="wlImportMsg" style="font-size:12.5px"></span></div>
+  </details>
+
+  <section class="panel">
+    <div class="panel-head"><h2>Platform</h2><span class="eyebrow" id="platScope"></span></div>
+    <div class="platforms" id="platforms"></div>
+  </section>
+
+  <section class="panel" id="upgPanel" hidden>
+    <div class="panel-head"><h2>Upgrade options</h2><span class="eyebrow" id="upgScope"></span></div>
+    <div class="upg-cur" id="upgCurrent"></div>
+    <div class="wl-row"><button class="btn primary" type="button" id="upgBtn">Suggest upgrade</button><p id="upgNote"></p></div>
+    <div class="upg-grid" id="upgCards"></div>
+  </section>
+
+  <div class="grid">
+    <div class="col">
+      <section class="panel">
+        <div class="panel-head"><h2>Workload</h2><span class="eyebrow">sample figures</span></div>
+        <div class="fields">
+          <div class="field"><label for="profile">Workload profile</label>
+            <select id="profile" data-k="profile">
+              <option value="general">General VMs</option><option value="vdi">VDI / RDS</option><option value="sql">SQL / databases</option><option value="file">File &amp; backup</option>
+            </select><span class="hint">Sets vCPU ratio and I/O class</span></div>
+          <div class="field"><label for="vms">VM count</label><input id="vms" type="number" min="1" step="1" data-k="vms" data-n></div>
+          <div class="field"><label for="vcpu">vCPU per VM</label><input id="vcpu" type="number" min="1" step="1" data-k="vcpu" data-n></div>
+          <div class="field"><label for="ram">RAM per VM (GiB)</label><input id="ram" type="number" min="1" step="1" data-k="ram" data-n></div>
+          <div class="field"><label for="disk">Storage per VM (GiB)</label><input id="disk" type="number" min="1" step="10" data-k="disk" data-n><span class="hint">Space actually used</span></div>
+          <div class="field"><label for="growth">Growth allowance (%)</label><input id="growth" type="number" min="0" max="300" step="5" data-k="growth" data-n><span class="hint">Over the hardware life</span></div>
+          <div class="field" data-scope="onprem"><label for="ratio">vCPU : physical core</label><input id="ratio" type="number" min="1" max="12" step="0.5" data-k="ratio" data-n></div>
+          <div class="field"><label for="freeTarget">Volume free-space target (%)</label><input id="freeTarget" type="number" min="0" max="50" step="5" data-k="freeTarget" data-n><span class="hint">Keeps volumes below this full</span></div>
+        </div>
+        <div class="derived" id="needDerived"></div>
+      </section>
+
+      <section class="panel" data-scope="onprem">
+        <div class="panel-head"><h2>Cluster &amp; hardware</h2></div>
+        <div class="fields">
+          <div class="field"><label for="cluster">Cluster name</label><input id="cluster" data-k="cluster"></div>
+          <div class="field wide"><label for="model">Server model</label><select id="model" data-k="model"></select><span class="hint" id="modelHint"></span></div>
+          <div class="field" id="osField"><label for="targetOS">Target OS</label>
+            <select id="targetOS" data-k="targetOS"><option value="2025">Windows Server 2025</option><option value="2022">Windows Server 2022</option><option value="2019">Windows Server 2019</option></select><span class="hint" id="osHint"></span></div>
+          <div class="field check"><input id="legacy" type="checkbox" data-k="legacy" data-b><label for="legacy">Include previous-generation models</label></div>
+          <div class="field"><label for="nodesMode">Node count</label>
+            <select id="nodesMode" data-k="nodesMode"><option value="auto">Auto (fewest nodes)</option><option value="efficient">Best utilisation</option><option value="fixed">Fixed</option></select></div>
+          <div class="field"><label for="nodesFixed">Fixed nodes</label><input id="nodesFixed" type="number" min="2" max="16" step="1" data-k="nodesFixed" data-n></div>
+          <div class="field"><label for="F">Compute failure tolerance</label>
+            <select id="F" data-k="F" data-n><option value="0">N+0</option><option value="1">N+1 (one node down)</option><option value="2">N+2</option></select></div>
+          <div class="field"><label for="cpuVendor">CPU platform</label>
+            <select id="cpuVendor" data-k="cpuVendor"><option value="auto">Auto (Intel or AMD)</option><option value="intel">Intel Xeon</option><option value="amd">AMD EPYC</option></select></div>
+          <div class="field"><label for="sockets">Sockets per host</label>
+            <select id="sockets" data-k="sockets"><option value="auto">Auto (model default)</option><option value="1">1 processor</option><option value="2">2 processors</option></select><span class="hint">1 also allows a single CPU in a 2-socket chassis</span></div>
+          <div class="field" data-scope="generic"><label for="channels">Memory channels / socket</label>
+            <select id="channels" data-k="channels"><option value="auto">Auto (Xeon 8, EPYC 12)</option><option value="8">8</option><option value="12">12</option></select></div>
+          <div class="field"><label for="coresFix">Cores per CPU</label>
+            <select id="coresFix" data-k="coresFix"><option value="auto">Auto (size to workload)</option><option>8</option><option>12</option><option>16</option><option>20</option><option>24</option><option>28</option><option>32</option><option>40</option><option>48</option><option>64</option><option>96</option><option>128</option></select><span class="hint">Fix it to match CPUs you already have or have quoted</span></div>
+          <div class="field"><label for="maxCores">Preferred max cores / socket</label>
+            <select id="maxCores" data-k="maxCores" data-n><option>16</option><option>24</option><option>32</option><option>48</option><option>64</option><option>96</option><option>128</option></select><span class="hint">Auto adds nodes before exceeding this</span></div>
+          <div class="field"><label for="media">Capacity media</label>
+            <select id="media" data-k="media"><option value="auto">Auto from profile</option><option value="NVMe">All-NVMe</option><option value="SSD">All-SSD (SAS/SATA)</option><option value="HDD">Hybrid (HDD + NVMe cache)</option></select></div>
+          <div class="field"><label for="resPref">Resiliency</label>
+            <select id="resPref" data-k="resPref">
+              <option value="auto">Auto (by node count)</option><option value="mirror2">Two-way mirror</option><option value="mirror3">Three-way mirror</option><option value="map">Mirror-accelerated parity</option><option value="parity2">Dual parity</option><option value="nested2">Nested two-way mirror</option><option value="nestedmap">Nested mirror-accelerated parity</option>
+            </select></div>
+        </div>
+      </section>
+
+      <section class="panel" data-scope="onprem">
+        <div class="panel-head"><h2>Network</h2></div>
+        <div class="fields">
+          <div class="field"><label for="swVendor">ToR switches</label>
+            <select id="swVendor" data-k="swVendor"><option value="aruba">HPE Aruba Networking CX</option><option value="dell">Dell PowerSwitch</option><option value="cisco">Cisco Nexus</option><option value="nvidia">NVIDIA Spectrum</option><option value="existing">Use existing ToR pair</option></select></div>
+          <div class="field"><label for="topo">Storage network</label>
+            <select id="topo" data-k="topo"><option value="auto">Auto (2 nodes switchless)</option><option value="switchless">Switchless</option><option value="switched">Switched</option></select></div>
+          <div class="field"><label for="proto">RDMA protocol</label>
+            <select id="proto" data-k="proto"><option>iWARP</option><option>RoCEv2</option></select></div>
+          <div class="field"><label for="speed">Storage link speed</label>
+            <select id="speed" data-k="speed"><option value="auto">Auto from media</option><option value="25">25 GbE</option><option value="100">100 GbE</option></select></div>
+          <div class="field"><label for="dist">Node ↔ ToR distance</label>
+            <select id="dist" data-k="dist"><option value="rack">Same rack (≤3 m) · DAC</option><option value="adjacent">Adjacent rack (≤10 m) · AOC</option><option value="remote">Further · fibre optics</option></select></div>
+          <div class="field"><label for="uplinks">Uplinks per ToR</label><input id="uplinks" type="number" min="0" max="8" step="1" data-k="uplinks" data-n></div>
+          <div class="field"><label for="uplinkSpeed">Uplink speed</label>
+            <select id="uplinkSpeed" data-k="uplinkSpeed" data-n><option value="10">10 GbE</option><option value="25">25 GbE</option><option value="100">100 GbE</option></select></div>
+          <div class="field"><label for="uplinkDist">Uplink media</label>
+            <select id="uplinkDist" data-k="uplinkDist"><option value="rack">DAC (core in rack)</option><option value="adjacent">AOC</option><option value="remote">Fibre optics</option></select></div>
+          <div class="field"><label for="witness">Cluster witness</label>
+            <select id="witness" data-k="witness"><option value="Cloud">Cloud witness (Azure)</option><option value="FileShare">File share witness</option><option value="USB">USB witness (router)</option></select></div>
+        </div>
+      </section>
+
+      <section class="panel" data-scope="onprem">
+        <div class="panel-head"><h2>Switch configuration</h2><span class="eyebrow">ToR baseline</span></div>
+        <div class="fields">
+          <div class="field"><label for="mgmtVlan">Management VLAN</label><input id="mgmtVlan" type="number" min="1" max="4094" data-k="mgmtVlan" data-n><span class="hint">Untagged (native) on node ports</span></div>
+          <div class="field"><label for="vmVlans">VM VLANs</label><input id="vmVlans" data-k="vmVlans"><span class="hint">Comma-separated</span></div>
+          <div class="field"><label for="storVlanA">Storage VLAN (ToR A)</label><input id="storVlanA" type="number" min="1" max="4094" data-k="storVlanA" data-n></div>
+          <div class="field"><label for="storVlanB">Storage VLAN (ToR B)</label><input id="storVlanB" type="number" min="1" max="4094" data-k="storVlanB" data-n></div>
+          <div class="field"><label for="oobA">ToR A management IP</label><input id="oobA" data-k="oobA"></div>
+          <div class="field"><label for="oobB">ToR B management IP</label><input id="oobB" data-k="oobB"></div>
+          <div class="field"><label for="oobMask">Prefix length</label><input id="oobMask" type="number" min="8" max="30" data-k="oobMask" data-n></div>
+          <div class="field"><label for="oobGw">Management gateway</label><input id="oobGw" data-k="oobGw"></div>
+          <div class="field"><label for="ntp">NTP server</label><input id="ntp" data-k="ntp"></div>
+        </div>
+      </section>
+
+      <section class="panel" data-scope="onprem">
+        <div class="panel-head"><h2>Power &amp; rack</h2><span class="eyebrow">UPS · PDU · rack</span></div>
+        <div class="fields">
+          <div class="field wide"><label for="upsMode">UPS arrangement</label>
+            <select id="upsMode" data-k="upsMode"><option value="2n">Rack UPS on both feeds (2N)</option><option value="n">Rack UPS on feed A, feed B on mains</option><option value="central">Building / room UPS, no rack UPS</option><option value="none">No UPS</option></select></div>
+          <div class="field"><label for="upsVendor">UPS manufacturer</label>
+            <select id="upsVendor" data-k="upsVendor"><option value="apc">APC (Schneider Electric) · Smart-UPS SRT</option><option value="eaton">Eaton · 9PX</option><option value="vertiv">Vertiv · Liebert GXT5</option><option value="riello">Riello UPS · Sentinel Dual</option></select></div>
+          <div class="field"><label for="runtime">Runtime target (min)</label>
+            <select id="runtime" data-k="runtime" data-n><option value="5">5</option><option value="10">10</option><option value="15">15</option><option value="30">30</option></select><span class="hint">Time to ride through or shut down cleanly</span></div>
+          <div class="field"><label for="supply">Largest supply available</label>
+            <select id="supply" data-k="supply"><option value="auto">Auto (recommend)</option><option value="13A">13A BS 1363 socket</option><option value="16A">16A commando</option><option value="32A">32A commando</option><option value="3ph">3-phase 32A</option></select></div>
+          <div class="field"><label for="pduType">PDU type</label>
+            <select id="pduType" data-k="pduType"><option value="metered">Metered</option><option value="switched">Switched (per-outlet control)</option></select></div>
+          <div class="field"><label for="powerGrowth">Power headroom (%)</label><input id="powerGrowth" type="number" min="0" max="100" step="5" data-k="powerGrowth" data-n></div>
+          <div class="field"><label for="otherCount">Other 1U devices</label><input id="otherCount" type="number" min="0" max="20" step="1" data-k="otherCount" data-n><span class="hint">Firewall, backup appliance, KVM</span></div>
+          <div class="field"><label for="otherW">Watts per other device</label><input id="otherW" type="number" min="10" step="10" data-k="otherW" data-n></div>
+          <div class="field"><label for="rackSize">Rack height</label>
+            <select id="rackSize" data-k="rackSize"><option value="auto">Auto</option><option value="24">24U</option><option value="42">42U</option><option value="45">45U</option><option value="48">48U</option><option value="none">No rack (existing)</option></select></div>
+          <div class="field"><label for="rackReserve">Spare U reserve (%)</label><input id="rackReserve" type="number" min="0" max="100" step="5" data-k="rackReserve" data-n></div>
+        </div>
+      </section>
+
+      <section class="panel" data-scope="az-s2d">
+        <div class="panel-head"><h2>Guest cluster on Azure VMs</h2><span class="eyebrow">S2D inside IaaS</span></div>
+        <div class="fields">
+          <div class="field"><label for="gRole">Clustered role</label>
+            <select id="gRole" data-k="gRole"><option value="sql">SQL Server FCI</option><option value="file">File server / SOFS</option><option value="other">Other clustered role</option></select></div>
+          <div class="field"><label for="gNodes">Cluster VMs</label>
+            <select id="gNodes" data-k="gNodes" data-n><option value="2">2 (two-way mirror)</option><option value="3">3 (three-way mirror)</option></select></div>
+          <div class="field"><label for="gVcpu">vCPU per VM</label><input id="gVcpu" type="number" min="2" step="2" data-k="gVcpu" data-n></div>
+          <div class="field"><label for="gRam">RAM per VM (GiB)</label><input id="gRam" type="number" min="4" step="8" data-k="gRam" data-n></div>
+          <div class="field"><label for="gUsable">Usable volume space (TiB)</label><input id="gUsable" type="number" min="0.25" step="0.25" data-k="gUsable" data-n></div>
+          <div class="field"><label for="gIops">Peak IOPS (cluster)</label><input id="gIops" type="number" min="500" step="500" data-k="gIops" data-n></div>
+          <div class="field"><label for="gMBps">Peak throughput (MB/s)</label><input id="gMBps" type="number" min="50" step="50" data-k="gMBps" data-n></div>
+          <div class="field"><label for="gDisk">Data disk type</label>
+            <select id="gDisk" data-k="gDisk"><option value="pv2">Premium SSD v2</option><option value="premium">Premium SSD</option><option value="ultra">Ultra Disk</option></select></div>
+          <div class="field"><label for="gPlace">Placement</label>
+            <select id="gPlace" data-k="gPlace"><option value="aset">Availability set (fault domains)</option><option value="zones">Availability zones</option></select></div>
+          <div class="field"><label for="gFamily">VM family</label>
+            <select id="gFamily" data-k="gFamily"><option value="auto">Auto from RAM per vCPU</option><option value="D">Ddsv6 (4 GiB / vCPU)</option><option value="E">Edsv6 (8 GiB / vCPU)</option></select></div>
+        </div>
+      </section>
+
+      <section class="panel" data-scope="az-iaas">
+        <div class="panel-head"><h2>Azure IaaS options</h2><span class="eyebrow">one size per VM</span></div>
+        <div class="fields">
+          <div class="field"><label for="iFamily">VM family</label>
+            <select id="iFamily" data-k="iFamily"><option value="auto">Auto (best fit)</option><option value="F">Fasv6 (2 GiB / vCPU)</option><option value="D">Dsv6 (4 GiB / vCPU)</option><option value="E">Esv6 (8 GiB / vCPU)</option></select></div>
+          <div class="field"><label for="iDisk">Data disk type</label>
+            <select id="iDisk" data-k="iDisk"><option value="premium">Premium SSD</option><option value="pv2">Premium SSD v2</option><option value="standard">Standard SSD</option></select></div>
+          <div class="field check"><input id="ahb" type="checkbox" data-k="ahb" data-b><label for="ahb">Azure Hybrid Benefit for Windows Server</label></div>
+        </div>
+      </section>
+    </div>
+
+    <aside class="col ledger">
+      <section class="panel" aria-live="polite">
+        <div class="panel-head"><h2>Recommended build</h2><span class="eyebrow" id="buildScope"></span></div>
+        <div class="headline" id="headline"></div>
+        <dl class="spec" id="spec"></dl>
+        <div>
+          <div class="eyebrow" style="margin-bottom:8px" id="meterTitle">Utilisation</div>
+          <div class="meters" id="meters"></div>
+        </div>
+        <ul class="notes" id="notes"></ul>
+      </section>
+    </aside>
+  </div>
+
+  <section class="panel">
+    <div class="panel-head"><h2 id="netTitle">Network design</h2><span class="eyebrow" id="netScope"></span></div>
+    <div class="cols2" id="net"></div>
+  </section>
+
+  <section class="panel" id="torPanel">
+    <div class="panel-head"><h2>ToR switch configuration</h2><span class="eyebrow" id="torScope"></span></div>
+    <div class="tabs" role="tablist" id="torTabs" style="display:flex;border-bottom:1px solid var(--line)">
+      <button role="tab" type="button" data-t="A" aria-selected="true" class="tbtn">ToR A</button>
+      <button role="tab" type="button" data-t="B" aria-selected="false" class="tbtn">ToR B</button>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+      <span style="font-family:var(--f-mono);font-size:13px" id="torFile"></span>
+      <div style="display:flex;gap:10px;align-items:center"><span class="toast" id="torToast" role="status"></span><button class="btn primary" type="button" id="copyTor">Copy config</button></div>
+    </div>
+    <pre class="code" id="torCode" tabindex="0"></pre>
+  </section>
+
+  <section class="panel" id="powerPanel">
+    <div class="panel-head"><h2>Power &amp; rack</h2><span class="eyebrow" id="powerScope"></span></div>
+    <div class="cols2" id="powerCards"></div>
+    <div class="powergrid">
+      <div class="rackwrap" id="rackDiag"></div>
+      <div class="netcard"><h3>Rack build best practice</h3><ol class="bp" id="rackBP"></ol></div>
+    </div>
+    <div class="cols2" id="shutCards"></div>
+    <div id="shutScript">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px">
+        <span style="font-family:var(--f-mono);font-size:13px">S2D-UPS-Shutdown.ps1</span>
+        <div style="display:flex;gap:10px;align-items:center"><span class="toast" id="shutToast" role="status"></span><button class="btn primary" type="button" id="copyShut">Copy script</button></div>
+      </div>
+      <pre class="code" id="shutCode" tabindex="0"></pre>
+    </div>
+  </section>
+
+  <section class="panel" id="licPanel">
+    <div class="panel-head"><h2>Licensing</h2><span class="eyebrow" id="licScope"></span></div>
+    <div class="tablewrap"><table class="t" style="min-width:640px"><thead><tr><th>Licence</th><th class="q">Qty</th><th>Unit</th><th>Basis</th></tr></thead><tbody id="licBody"></tbody></table></div>
+    <ul class="notes" id="licNotes"></ul>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>Bill of materials</h2>
+      <div style="display:flex;gap:10px;align-items:center"><span class="toast" id="bomToast" role="status"></span><button class="btn" type="button" id="copyBom">Copy as CSV</button></div></div>
+    <div class="tablewrap"><table class="t"><thead><tr><th>Item</th><th>Specification</th><th class="q">Qty</th><th>Notes</th></tr></thead><tbody id="bom"></tbody></table></div>
+  </section>
+
+  <section class="panel" id="exportPanel">
+    <div class="panel-head"><h2>Send to S2D Space Planner</h2><span class="eyebrow">drives, network and suggested volumes</span></div>
+    <p style="margin:0;font-size:13px;color:var(--muted);max-width:90ch">Copy the plan, open the Space Planner, then paste it into <b>Import from Server Sizer</b>. The planner will size the pool, check the reserve and generate the PowerShell to create and test the volumes.</p>
+    <textarea id="exportText" rows="6" readonly aria-label="Plan for S2D Space Planner"></textarea>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <button class="btn primary" type="button" id="copyPlan">Copy plan</button>
+      <a class="btn" href="s2d-space-planner.html" target="_blank" rel="noopener">Open S2D Space Planner ↗</a>
+      <span class="toast" id="planToast" role="status"></span>
+    </div>
+  </section>
+
+  <footer>On-prem sizing follows Storage Spaces Direct guidance: one capacity drive per node (up to four) kept as reserve, 4 GB of RAM per TB of cache on hybrid nodes, at least four capacity drives per node, pass-through HBAs, RDMA for storage, switchless storage up to four nodes. Dell, HPE and Fujitsu bay counts and core limits follow the Dell AX for Azure Local spec sheet and HPE ProLiant for Azure Local QuickSpecs; switch models are drawn from Microsoft's Azure Local validated switch list. Azure guest clusters follow Microsoft's S2D-in-VM guidance (2–3 VMs, at least two data disks each, no cache, availability set). VM sizes use the v6 families; check the size's disk and network limits in your region. Prices are left out because they change; use the Azure pricing calculator and vendor quotes. CPU power and node wattage are planning estimates. Windows Server support per model follows Dell's and HPE's OS support matrices; Dell 14G/15G AX support follows Dell's Azure Local support matrix (2512). Eaton, Vertiv and Riello UPS models are shown by family and size: confirm rack height, battery module and input terminals on the datasheet before ordering.</footer>
+</div>
+
+<script>
+const TiB = 2**40, TB = 1e12, GiB = 2**30, T2T = TB/TiB;
+const PROFILES = { general:{ratio:4, io:'medium', label:'General VMs'}, vdi:{ratio:6, io:'high', label:'VDI / RDS'}, sql:{ratio:2, io:'high', label:'SQL / databases'}, file:{ratio:4, io:'low', label:'File & backup'} };
+const RES = {
+  mirror2:{label:'Two-way mirror', min:2, max:16}, mirror3:{label:'Three-way mirror', min:3, max:16},
+  parity2:{label:'Dual parity', min:4, max:16}, map:{label:'Mirror-accelerated parity', min:4, max:16},
+  nested2:{label:'Nested two-way mirror', min:2, max:2}, nestedmap:{label:'Nested mirror-accelerated parity', min:2, max:2}
+};
+const CORE_OPTS = {intel:[8, 12, 16, 20, 24, 28, 32, 40, 48, 52, 64, 86], amd:[8, 16, 24, 32, 48, 64, 96, 128, 160, 192]};
+const TDP = {8:125, 12:150, 16:185, 20:185, 24:205, 28:205, 40:270, 32:250, 48:300, 52:300, 64:350, 86:350, 96:400, 128:360, 160:500, 192:500};
+const DIMMS = [16, 32, 64, 96, 128];
+const FLASH = [0.96, 1.92, 3.84, 7.68, 15.36, 30.72], HDDS = [4, 8, 12, 16, 20, 24], CACHE = [1.6, 3.2, 6.4];
+const HOST_CORES = 4, HOST_RAM = 32;
+
+/* ---------- Platform catalogue (sockets = sockets fitted as standard; 2P chassis can run 1P) ---------- */
+const DELL_BOOT = 'Dell BOSS-N1: 2 × M.2 NVMe, hardware RAID 1';
+const HPE_BOOT = 'HPE NS204i-u: 2 × 480 GB M.2 NVMe, hardware RAID 1';
+const dell = (al) => [
+  {id:al?'AX-770':'R770', name:al?'Dell AX-770':'Dell PowerEdge R770', u:2, sockets:2, maxCps:86, ch:8, dpc:2, bays:{NVMe:16}, cpu:'Intel Xeon 6 (Granite Rapids)', cpuv:'intel', boot:DELL_BOOT, note:'16 × E3.S NVMe'},
+  {id:al?'AX-670':'R670', name:al?'Dell AX-670':'Dell PowerEdge R670', u:1, sockets:2, maxCps:86, ch:8, dpc:2, bays:{NVMe:16}, cpu:'Intel Xeon 6 (Granite Rapids)', cpuv:'intel', boot:DELL_BOOT, note:'16 × E3.S NVMe in 1U'},
+  {id:al?'AX-760':'R760', name:al?'Dell AX-760':'Dell PowerEdge R760', u:2, sockets:2, maxCps:64, ch:8, dpc:2, bays:{NVMe:24, SSD:24, HDD:12}, cacheBays:4, cpu:'Intel Xeon 4th/5th Gen', cpuv:'intel', boot:DELL_BOOT, hba:'Dell HBA355i (pass-through)', note:'24 NVMe, 24+4 SSD or 12 LFF + 4 rear'},
+  {id:al?'AX-660':'R660', name:al?'Dell AX-660':'Dell PowerEdge R660', u:1, sockets:2, maxCps:52, ch:8, dpc:2, bays:{NVMe:10, SSD:10}, cpu:'Intel Xeon 4th/5th Gen', cpuv:'intel', boot:DELL_BOOT, hba:'Dell HBA355i (pass-through)', note:'10 × SFF NVMe or SAS SSD'},
+  ...(al ? [] : [
+  {id:'R7725', name:'Dell PowerEdge R7725', u:2, sockets:2, maxCps:192, ch:12, dpc:1, bays:{NVMe:24, SSD:24, HDD:12}, cacheBays:4, cpu:'AMD EPYC 9005', cpuv:'amd', boot:DELL_BOOT, hba:'Dell HBA355i (pass-through)', note:'24 SFF NVMe/SAS or 12 LFF; up to 40 × E3.S'},
+  {id:'R6725', name:'Dell PowerEdge R6725', u:1, sockets:2, maxCps:192, ch:12, dpc:1, bays:{NVMe:16, SSD:10}, cpu:'AMD EPYC 9005', cpuv:'amd', boot:DELL_BOOT, hba:'Dell HBA355i (pass-through)', note:'1U, up to 16 × E3.S or 10 SFF'},
+  {id:'R7715', name:'Dell PowerEdge R7715', u:2, sockets:1, native1:true, maxCps:160, ch:12, dpc:2, bays:{NVMe:24, SSD:24, HDD:12}, cacheBays:4, cpu:'AMD EPYC 9005', cpuv:'amd', boot:DELL_BOOT, hba:'Dell HBA355i (pass-through)', note:'Single socket, 24 DIMMs, 24 SFF or 12 LFF'},
+  {id:'R6715', name:'Dell PowerEdge R6715', u:1, sockets:1, native1:true, maxCps:160, ch:12, dpc:2, bays:{NVMe:16, SSD:10}, cpu:'AMD EPYC 9005', cpuv:'amd', boot:DELL_BOOT, hba:'Dell HBA355i (pass-through)', note:'Single socket 1U, 24 DIMMs'}]),
+  /* previous generations */
+  {id:al?'AX-750':'R750', name:al?'Dell AX-750':'Dell PowerEdge R750', gen:'previous', g:'15G', u:2, sockets:2, maxCps:40, ch:8, dpc:2, ddr:'DDR4', bays:{NVMe:24, SSD:24, HDD:12}, cacheBays:4, cpu:'3rd Gen Xeon Scalable (Ice Lake)', cpuv:'intel', boot:DELL_BOOT, hba:'Dell HBA355i (pass-through)', note:'15G, 24 NVMe/SAS or 12 LFF', os:['2019','2022','2025']},
+  {id:al?'AX-650':'R650', name:al?'Dell AX-650':'Dell PowerEdge R650', gen:'previous', g:'15G', u:1, sockets:2, maxCps:40, ch:8, dpc:2, ddr:'DDR4', bays:{NVMe:10, SSD:10}, cpu:'3rd Gen Xeon Scalable (Ice Lake)', cpuv:'intel', boot:DELL_BOOT, hba:'Dell HBA355i (pass-through)', note:'15G, 10 × SFF', os:['2019','2022','2025']},
+  {id:al?'AX-7525':'R7525', name:al?'Dell AX-7525':'Dell PowerEdge R7525', gen:'previous', g:'15G', u:2, sockets:2, maxCps:64, ch:8, dpc:2, ddr:'DDR4', bays:{NVMe:24, SSD:24}, cpu:'AMD EPYC 7002/7003', cpuv:'amd', boot:DELL_BOOT, hba:'Dell HBA345 (pass-through)', note:'15G AMD, 24 × SFF', os:['2019','2022','2025']},
+  {id:al?'AX-6515':'R6525', name:al?'Dell AX-6515':'Dell PowerEdge R6525', gen:'previous', g:'15G', u:1, sockets:al?1:2, native1:al, maxCps:64, ch:8, dpc:2, ddr:'DDR4', bays:{NVMe:10, SSD:10}, cpu:'AMD EPYC 7002/7003', cpuv:'amd', boot:DELL_BOOT, hba:'Dell HBA345 (pass-through)', note:al?'1U single-socket AMD':'15G AMD 1U, 10 × SFF', os:['2019','2022','2025']},
+  {id:al?'AX-740xd':'R740xd', name:al?'Dell AX-740xd':'Dell PowerEdge R740xd', gen:'legacy', g:'14G', u:2, sockets:2, maxCps:28, ch:6, dpc:2, ddr:'DDR4', bays:{NVMe:24, SSD:24, HDD:12}, cacheBays:4, cpu:'2nd Gen Xeon Scalable (Cascade Lake)', cpuv:'intel', boot:'Dell BOSS-S1: 2 × M.2 SATA, RAID 1', hba:'Dell HBA330 (pass-through)', note:'14G, 24 × SFF or 12 LFF + 4 rear', os:['2019','2022']},
+  {id:al?'AX-640':'R640', name:al?'Dell AX-640':'Dell PowerEdge R640', gen:'legacy', g:'14G', u:1, sockets:2, maxCps:28, ch:6, dpc:2, ddr:'DDR4', bays:{NVMe:10, SSD:10}, cpu:'2nd Gen Xeon Scalable (Cascade Lake)', cpuv:'intel', boot:'Dell BOSS-S1: 2 × M.2 SATA, RAID 1', hba:'Dell HBA330 (pass-through)', note:'14G 1U, 10 × SFF', os:['2019','2022']}
+];
+const hpe = (al) => [
+  {id:'DL380G12', name:'HPE ProLiant DL380 Gen12' + (al?' for Azure Local':''), u:2, sockets:2, maxCps:64, ch:8, dpc:2, bays:{NVMe:20}, cpu:'Intel Xeon', cpuv:'intel', boot:HPE_BOOT, note:'Up to 20 × E3.S NVMe'},
+  {id:'DL360G12', name:'HPE ProLiant DL360 Gen12' + (al?' for Azure Local':''), u:1, sockets:2, maxCps:86, ch:8, dpc:2, bays:{NVMe:6}, cpu:'Intel Xeon 6', cpuv:'intel', boot:HPE_BOOT, note:'Up to 6 × E3.S NVMe'},
+  {id:'DL380G11', name:'HPE ProLiant DL380 Gen11' + (al?' for Azure Local':''), u:2, sockets:2, maxCps:64, ch:8, dpc:2, bays:{NVMe:16, SSD:16}, cpu:'Intel Xeon 4th/5th Gen', cpuv:'intel', boot:HPE_BOOT, hba:'HPE MR216i-o in pass-through (mixed) mode', note:'16 × NVMe or 16 × SAS SSD'},
+  {id:'DL145G11', name:'HPE ProLiant DL145 Gen11' + (al?' for Azure Local':''), u:2, sockets:1, native1:true, edge:true, maxCps:64, ch:6, dpc:1, bays:{NVMe:6}, cpu:'AMD EPYC 8004 (Siena)', cpuv:'amd', boot:HPE_BOOT, note:'Edge, 1 socket, up to 6 × E3.S NVMe'},
+  ...(al ? [] : [
+  {id:'DL385G11', name:'HPE ProLiant DL385 Gen11', u:2, sockets:2, maxCps:160, ch:12, dpc:1, bays:{NVMe:24, SSD:24, HDD:12}, cacheBays:4, cpu:'AMD EPYC 9004/9005', cpuv:'amd', boot:HPE_BOOT, hba:'HPE MR416i in mixed (pass-through) mode', note:'Up to 24+8+2 SFF or 12 LFF + rear'},
+  {id:'DL365G11', name:'HPE ProLiant DL365 Gen11', u:1, sockets:2, maxCps:160, ch:12, dpc:1, bays:{NVMe:10, SSD:10}, cpu:'AMD EPYC 9004/9005', cpuv:'amd', boot:HPE_BOOT, hba:'HPE MR416i in mixed (pass-through) mode', note:'1U, 10 × SFF'},
+  {id:'DL345G11', name:'HPE ProLiant DL345 Gen11', u:2, sockets:1, native1:true, maxCps:160, ch:12, dpc:1, bays:{NVMe:16, SSD:24, HDD:12}, cacheBays:2, cpu:'AMD EPYC 9004/9005', cpuv:'amd', boot:HPE_BOOT, hba:'HPE MR416i in mixed (pass-through) mode', note:'Single socket 2U, 24 SFF or 12 LFF'},
+  {id:'DL325G11', name:'HPE ProLiant DL325 Gen11', u:1, sockets:1, native1:true, maxCps:160, ch:12, dpc:1, bays:{NVMe:10, SSD:10}, cpu:'AMD EPYC 9004/9005', cpuv:'amd', boot:HPE_BOOT, hba:'HPE MR416i in mixed (pass-through) mode', note:'Single socket 1U, 10 × SFF'}]),
+  /* previous generations: Windows Server only (not in the Azure Local list used here) */
+  ...(al ? [] : [
+  {id:'DL380G10P', name:'HPE ProLiant DL380 Gen10 Plus', gen:'previous', g:'Gen10 Plus', u:2, sockets:2, maxCps:40, ch:8, dpc:2, ddr:'DDR4', bays:{NVMe:24, SSD:24, HDD:12}, cacheBays:4, cpu:'3rd Gen Xeon Scalable (Ice Lake)', cpuv:'intel', boot:'HPE NS204i-p: 2 × 480 GB M.2 NVMe, RAID 1', hba:'HPE MR416i in mixed (pass-through) mode', note:'Gen10 Plus, 24 SFF or 12 LFF', os:['2019','2022','2025']},
+  {id:'DL360G10P', name:'HPE ProLiant DL360 Gen10 Plus', gen:'previous', g:'Gen10 Plus', u:1, sockets:2, maxCps:40, ch:8, dpc:2, ddr:'DDR4', bays:{NVMe:10, SSD:10}, cpu:'3rd Gen Xeon Scalable (Ice Lake)', cpuv:'intel', boot:'HPE NS204i-p: 2 × 480 GB M.2 NVMe, RAID 1', hba:'HPE MR416i in mixed (pass-through) mode', note:'Gen10 Plus 1U, 10 × SFF', os:['2019','2022','2025']},
+  {id:'DL385G10P2', name:'HPE ProLiant DL385 Gen10 Plus v2', gen:'previous', g:'Gen10 Plus v2', u:2, sockets:2, maxCps:64, ch:8, dpc:2, ddr:'DDR4', bays:{NVMe:24, SSD:24, HDD:12}, cacheBays:4, cpu:'AMD EPYC 7003', cpuv:'amd', boot:'HPE NS204i-p: 2 × 480 GB M.2 NVMe, RAID 1', hba:'HPE MR416i in mixed (pass-through) mode', note:'Gen10 Plus v2 AMD, 24 SFF or 12 LFF', os:['2019','2022','2025']},
+  {id:'DL325G10P2', name:'HPE ProLiant DL325 Gen10 Plus v2', gen:'previous', g:'Gen10 Plus v2', u:1, sockets:1, native1:true, maxCps:64, ch:8, dpc:2, ddr:'DDR4', bays:{NVMe:10, SSD:10}, cpu:'AMD EPYC 7003', cpuv:'amd', boot:'HPE NS204i-p: 2 × 480 GB M.2 NVMe, RAID 1', hba:'HPE MR416i in mixed (pass-through) mode', note:'Gen10 Plus v2 single-socket 1U', os:['2019','2022','2025']},
+  {id:'DL380G10', name:'HPE ProLiant DL380 Gen10', gen:'legacy', g:'Gen10', u:2, sockets:2, maxCps:28, ch:6, dpc:2, ddr:'DDR4', bays:{NVMe:20, SSD:24, HDD:12}, cacheBays:3, cpu:'2nd Gen Xeon Scalable (Cascade Lake)', cpuv:'intel', boot:'HPE S100i/NS204i M.2 boot kit, RAID 1', hba:'HPE E208i-a / P408i-a in HBA mode', note:'Gen10, 24 SFF or 12 LFF', os:['2019','2022','2025'], skylake:true},
+  {id:'DL360G10', name:'HPE ProLiant DL360 Gen10', gen:'legacy', g:'Gen10', u:1, sockets:2, maxCps:28, ch:6, dpc:2, ddr:'DDR4', bays:{NVMe:10, SSD:10}, cpu:'2nd Gen Xeon Scalable (Cascade Lake)', cpuv:'intel', boot:'HPE M.2 boot kit, RAID 1', hba:'HPE E208i-a / P408i-a in HBA mode', note:'Gen10 1U, 10 × SFF', os:['2019','2022','2025'], skylake:true}])
+];
+const LN_BOOT = 'Lenovo ThinkSystem M.2 RAID boot kit: 2 × 480 GB M.2 NVMe, RAID 1', LN_HBA = 'ThinkSystem 4350-16i SAS/SATA 12Gb HBA (pass-through)';
+const LN_BOOT_OLD = 'Lenovo M.2 boot kit: 2 × M.2 SATA, RAID 1';
+const lenovo = (al) => [
+  {id:al?'MX650V4':'SR650V4', name:al?'Lenovo ThinkAgile MX650 V4':'Lenovo ThinkSystem SR650 V4', u:2, sockets:2, maxCps:86, ch:8, dpc:2, bays:{NVMe:24, SSD:24, HDD:12}, cacheBays:4, cpu:'Intel Xeon 6 (6500P/6700P)', cpuv:'intel', boot:LN_BOOT, hba:LN_HBA, note:'24 × SFF or 12 × LFF + rear; up to 32 × E3.S', bmc:'XCC3'},
+  {id:al?'MX630V4':'SR630V4', name:al?'Lenovo ThinkAgile MX630 V4':'Lenovo ThinkSystem SR630 V4', u:1, sockets:2, maxCps:86, ch:8, dpc:2, bays:{NVMe:10, SSD:10}, cpu:'Intel Xeon 6 (6500P/6700P)', cpuv:'intel', boot:LN_BOOT, hba:LN_HBA, note:'1U, 10 × SFF', bmc:'XCC3'},
+  ...(al ? [] : [
+  {id:'SR665V3', name:'Lenovo ThinkSystem SR665 V3', u:2, sockets:2, maxCps:160, ch:12, dpc:1, bays:{NVMe:24, SSD:24, HDD:12}, cacheBays:4, cpu:'AMD EPYC 9004/9005', cpuv:'amd', boot:LN_BOOT, hba:LN_HBA, note:'24 × SFF or 12 × LFF + rear', bmc:'XCC2'},
+  {id:'SR645V3', name:'Lenovo ThinkSystem SR645 V3', u:1, sockets:2, maxCps:160, ch:12, dpc:1, bays:{NVMe:10, SSD:10}, cpu:'AMD EPYC 9004/9005', cpuv:'amd', boot:LN_BOOT, hba:LN_HBA, note:'1U, 10 × SFF', bmc:'XCC2'},
+  {id:'SR655V3', name:'Lenovo ThinkSystem SR655 V3', u:2, sockets:1, native1:true, maxCps:160, ch:12, dpc:1, bays:{NVMe:24, SSD:24, HDD:12}, cacheBays:4, cpu:'AMD EPYC 9004/9005', cpuv:'amd', boot:LN_BOOT, hba:LN_HBA, note:'Single socket 2U, 24 × SFF or 12 × LFF', bmc:'XCC2'},
+  {id:'SR635V3', name:'Lenovo ThinkSystem SR635 V3', u:1, sockets:1, native1:true, maxCps:160, ch:12, dpc:1, bays:{NVMe:10, SSD:10}, cpu:'AMD EPYC 9004/9005', cpuv:'amd', boot:LN_BOOT, hba:LN_HBA, note:'Single socket 1U, 10 × SFF', bmc:'XCC2'}]),
+  /* previous generations */
+  {id:al?'MX650V3':'SR650V3', name:al?'Lenovo ThinkAgile MX650 V3':'Lenovo ThinkSystem SR650 V3', gen:'previous', g:'V3', u:2, sockets:2, maxCps:64, ch:8, dpc:2, bays:{NVMe:24, SSD:24, HDD:12}, cacheBays:4, cpu:'Intel Xeon 4th/5th Gen', cpuv:'intel', boot:LN_BOOT, hba:LN_HBA, note:'V3, 24 × SFF or 12 × LFF + rear', bmc:'XCC2', os:['2019','2022','2025']},
+  {id:al?'MX630V3':'SR630V3', name:al?'Lenovo ThinkAgile MX630 V3':'Lenovo ThinkSystem SR630 V3', gen:'previous', g:'V3', u:1, sockets:2, maxCps:64, ch:8, dpc:2, bays:{NVMe:10, SSD:10}, cpu:'Intel Xeon 4th/5th Gen', cpuv:'intel', boot:LN_BOOT, hba:LN_HBA, note:'V3 1U, 10 × SFF', bmc:'XCC2', os:['2019','2022','2025']},
+  ...(al ? [] : [
+  {id:'SR650V2', name:'Lenovo ThinkSystem SR650 V2', gen:'previous', g:'V2', u:2, sockets:2, maxCps:40, ch:8, dpc:2, ddr:'DDR4', bays:{NVMe:24, SSD:24, HDD:12}, cacheBays:4, cpu:'3rd Gen Xeon Scalable (Ice Lake)', cpuv:'intel', boot:LN_BOOT_OLD, hba:'ThinkSystem 440-16i SAS/SATA HBA (pass-through)', note:'V2, 24 × SFF or 12 × LFF', bmc:'XCC', os:['2019','2022','2025']},
+  {id:'SR630V2', name:'Lenovo ThinkSystem SR630 V2', gen:'previous', g:'V2', u:1, sockets:2, maxCps:40, ch:8, dpc:2, ddr:'DDR4', bays:{NVMe:10, SSD:10}, cpu:'3rd Gen Xeon Scalable (Ice Lake)', cpuv:'intel', boot:LN_BOOT_OLD, hba:'ThinkSystem 440-16i SAS/SATA HBA (pass-through)', note:'V2 1U, 10 × SFF', bmc:'XCC', os:['2019','2022','2025']},
+  {id:'SR650', name:'Lenovo ThinkSystem SR650', gen:'legacy', g:'V1', u:2, sockets:2, maxCps:28, ch:6, dpc:2, ddr:'DDR4', bays:{SSD:24, HDD:12}, cacheBays:2, cpu:'2nd Gen Xeon Scalable (Cascade Lake)', cpuv:'intel', boot:LN_BOOT_OLD, hba:'ThinkSystem 430-16i SAS/SATA HBA (pass-through)', note:'V1, 24 × SFF or 12 × LFF', bmc:'XCC', os:['2019','2022']}])
+];
+const GBOOT = '2 × 480 GB M.2 NVMe, hardware RAID 1', GHBA = 'SAS HBA in pass-through (IT) mode';
+const FJ_BOOT = 'Fujitsu dual M.2 boot module (2 × 480 GB, RAID 1)', FJ_HBA = 'Fujitsu PSAS SAS HBA in JBOD/pass-through mode';
+const fujitsu = () => [
+  {id:'RX2540M8', name:'Fsas PRIMERGY RX2540 M8', u:2, sockets:2, maxCps:86, ch:8, dpc:2, bays:{NVMe:24, SSD:24, HDD:12}, cacheBays:2, cpu:'Intel Xeon 6 (6500P/6700P)', cpuv:'intel', boot:FJ_BOOT, hba:FJ_HBA, note:'24 × SFF SAS/NVMe or 12 LFF', bmc:'iRMC S6'},
+  {id:'RX2530M8', name:'Fsas PRIMERGY RX2530 M8', u:1, sockets:2, maxCps:86, ch:8, dpc:2, bays:{NVMe:10, SSD:10}, cpu:'Intel Xeon 6 (6500P/6700P)', cpuv:'intel', boot:FJ_BOOT, hba:FJ_HBA, note:'1U, 10 × SFF SAS/NVMe', bmc:'iRMC S6'},
+  {id:'RX2540M7', name:'Fujitsu PRIMERGY RX2540 M7', gen:'previous', g:'M7', u:2, sockets:2, maxCps:64, ch:8, dpc:2, bays:{NVMe:24, SSD:24, HDD:12}, cacheBays:2, cpu:'Intel Xeon 4th/5th Gen', cpuv:'intel', boot:FJ_BOOT, hba:FJ_HBA, note:'M7, 24 × SFF or 12 LFF', bmc:'iRMC S6', os:['2019','2022','2025']},
+  {id:'RX2530M7', name:'Fujitsu PRIMERGY RX2530 M7', gen:'previous', g:'M7', u:1, sockets:2, maxCps:64, ch:8, dpc:2, bays:{NVMe:10, SSD:10}, cpu:'Intel Xeon 4th/5th Gen', cpuv:'intel', boot:FJ_BOOT, hba:FJ_HBA, note:'M7 1U, 10 × SFF', bmc:'iRMC S6', os:['2019','2022','2025']},
+  {id:'RX2450M2', name:'Fujitsu PRIMERGY RX2450 M2', gen:'previous', g:'M2', u:2, sockets:2, maxCps:96, ch:12, dpc:1, bays:{NVMe:16, SSD:16}, cpu:'AMD EPYC 9004', cpuv:'amd', boot:FJ_BOOT, hba:FJ_HBA, note:'AMD, 16 × SFF (end of sale; check stock)', bmc:'iRMC S6', os:['2019','2022','2025']},
+  {id:'RX2540M6', name:'Fujitsu PRIMERGY RX2540 M6', gen:'previous', g:'M6', u:2, sockets:2, maxCps:40, ch:8, dpc:2, ddr:'DDR4', bays:{NVMe:24, SSD:24, HDD:12}, cacheBays:2, cpu:'3rd Gen Xeon Scalable (Ice Lake)', cpuv:'intel', boot:FJ_BOOT, hba:FJ_HBA, note:'M6, 24 × SFF or 12 LFF', bmc:'iRMC S6', os:['2019','2022','2025']},
+  {id:'RX2540M5', name:'Fujitsu PRIMERGY RX2540 M5', gen:'legacy', g:'M5', u:2, sockets:2, maxCps:28, ch:6, dpc:2, ddr:'DDR4', bays:{NVMe:24, SSD:24, HDD:12}, cacheBays:2, cpu:'2nd Gen Xeon Scalable (Cascade Lake)', cpuv:'intel', boot:'Fujitsu dual M.2 SATA boot, RAID 1', hba:FJ_HBA, note:'M5, 24 × SFF or 12 LFF', bmc:'iRMC S5', os:['2019','2022']}
+];
+const PLATFORMS = {
+  'ws-hpe': {group:'On-premises', label:'HPE ProLiant', sub:'Windows Server S2D · Xeon or EPYC', vendor:'hpe', os:'ws', models:hpe(false), sw:'aruba'},
+  'ws-dell':{group:'On-premises', label:'Dell PowerEdge', sub:'Windows Server S2D · Xeon or EPYC', vendor:'dell', os:'ws', models:dell(false), sw:'dell'},
+  'ws-lenovo':{group:'On-premises', label:'Lenovo ThinkSystem', sub:'Windows Server S2D · Xeon or EPYC', vendor:'lenovo', os:'ws', models:lenovo(false), sw:'aruba'},
+  'al-hpe': {group:'On-premises', label:'HPE ProLiant for Azure Local', sub:'Azure Local, validated', vendor:'hpe', os:'al', models:hpe(true), sw:'aruba'},
+  'al-dell':{group:'On-premises', label:'Dell AX System', sub:'Azure Local, validated · Xeon', vendor:'dell', os:'al', models:dell(true), sw:'dell'},
+  'al-lenovo':{group:'On-premises', label:'Lenovo ThinkAgile MX', sub:'Azure Local, validated · Xeon', vendor:'lenovo', os:'al', models:lenovo(true), sw:'aruba'},
+  'ws-fujitsu':{group:'On-premises', label:'Fujitsu PRIMERGY', sub:'Windows Server S2D · Fsas Technologies', vendor:'fujitsu', os:'ws', models:fujitsu(), sw:'aruba'},
+  'generic':{group:'On-premises', label:'Generic x86', sub:'Windows Server S2D', vendor:'generic', os:'ws', sw:'aruba', models:[
+    {id:'G2U-I', name:'Generic 2U server (Intel)', u:2, sockets:2, maxCps:86, dpc:2, bays:{NVMe:24, SSD:24, HDD:12}, cacheBays:4, cpu:'Intel Xeon 6', cpuv:'intel', boot:GBOOT, hba:GHBA, note:'24 × SFF or 12 × LFF + 4 rear'},
+    {id:'G2U-A', name:'Generic 2U server (AMD)', u:2, sockets:2, maxCps:192, dpc:1, bays:{NVMe:24, SSD:24, HDD:12}, cacheBays:4, cpu:'AMD EPYC 9005', cpuv:'amd', boot:GBOOT, hba:GHBA, note:'24 × SFF or 12 × LFF + 4 rear'},
+    {id:'G1U-I', name:'Generic 1U server (Intel)', u:1, sockets:2, maxCps:86, dpc:2, bays:{NVMe:10, SSD:10}, cpu:'Intel Xeon 6', cpuv:'intel', boot:GBOOT, hba:GHBA, note:'10 × SFF'},
+    {id:'G1U-A', name:'Generic 1U server (AMD)', u:1, sockets:2, maxCps:192, dpc:1, bays:{NVMe:10, SSD:10}, cpu:'AMD EPYC 9005', cpuv:'amd', boot:GBOOT, hba:GHBA, note:'10 × SFF'}
+  ]},
+  'az-s2d': {group:'Azure', label:'S2D on Azure VMs', sub:'Guest cluster: SQL FCI, file server', azure:true},
+  'az-iaas':{group:'Azure', label:'Native Azure VMs', sub:'Rehost workload, no S2D', azure:true}
+};
+/* OS support for current models (Windows Server); previous generations carry their own list */
+const OS_CURRENT = {R770:['2022','2025'], R670:['2022','2025'], R760:['2019','2022','2025'], R660:['2019','2022','2025'], R7725:['2022','2025'], R6725:['2022','2025'], R7715:['2022','2025'], R6715:['2022','2025'],
+  RX2540M8:['2022','2025'], RX2530M8:['2022','2025'],
+  SR650V4:['2022','2025'], SR630V4:['2022','2025'], SR665V3:['2022','2025'], SR645V3:['2022','2025'], SR655V3:['2022','2025'], SR635V3:['2022','2025'],
+  DL380G12:['2022','2025'], DL360G12:['2022','2025'], DL380G11:['2019','2022','2025'], DL145G11:['2022','2025'], DL385G11:['2019','2022','2025'], DL365G11:['2019','2022','2025'], DL345G11:['2019','2022','2025'], DL325G11:['2019','2022','2025']};
+Object.values(PLATFORMS).forEach(P => (P.models||[]).forEach(m => { m.gen ||= 'current'; m.ddr ||= 'DDR5'; m.os ||= OS_CURRENT[m.id] || ['2019','2022','2025']; }));
+const SWITCHES = {
+  aruba: {name:'HPE Aruba Networking CX', mlag:'VSX', peer:'VSX ISL', keepalive:true,
+    small:{model:'Aruba CX 8360-16Y2C', p25:16, p100:2, desc:'16 × 25G SFP28 + 2 × 100G QSFP28'},
+    std:{model:'Aruba CX 8325-48Y8C', p25:48, p100:8, desc:'48 × 25G SFP28 + 8 × 100G QSFP28'},
+    big:{model:'Aruba CX 8325-32C', p25:0, p100:32, desc:'32 × 100G QSFP28'},
+    alt:'Alternatives: CX 10000-48Y6C (DPU, 48 × 25G + 6 × 100G) · CX 9300S for 100/400G',
+    oob:'Aruba CX 6100 or CX 6300M, 24-port 1GbE',
+    optics:'Aruba-coded optics and DACs on CX ports, or enable allow-unsupported-transceiver for third-party parts'},
+  dell: {name:'Dell PowerSwitch', mlag:'VLT', peer:'VLTi',
+    small:{model:'Dell S5212F-ON', p25:12, p100:3, desc:'12 × 25G SFP28 + 3 × 100G QSFP28 (half-width)'},
+    std:{model:'Dell S5248F-ON', p25:48, p100:6, desc:'48 × 25G SFP28 + 4 × 100G QSFP28 + 2 × 200G QSFP28-DD'},
+    big:{model:'Dell S5232F-ON', p25:0, p100:32, desc:'32 × 100G QSFP28'},
+    alt:'Alternatives: S5224F-ON (24 × 25G) · S5448F-ON', oob:'Dell N1124T-ON / N2224X-ON 1GbE', optics:'Dell-qualified optics and DACs'},
+  cisco: {name:'Cisco Nexus', mlag:'vPC', peer:'vPC peer link',
+    small:null,
+    std:{model:'Cisco Nexus 93180YC-FX3', p25:48, p100:6, desc:'48 × 25G SFP28 + 6 × 100G QSFP28'},
+    big:{model:'Cisco Nexus 9336C-FX2', p25:0, p100:36, desc:'36 × 100G QSFP28'},
+    alt:'vPC keepalive over mgmt0 on the OOB network', oob:'Cisco Catalyst 9200/1000 24-port 1GbE', optics:'Cisco-coded optics; check the Cisco compatibility matrix'},
+  nvidia:{name:'NVIDIA Spectrum', mlag:'MLAG', peer:'MLAG IPL',
+    small:{model:'NVIDIA SN2010', p25:18, p100:4, desc:'18 × 25G SFP28 + 4 × 100G QSFP28 (half-width, last-time-buy)'},
+    std:{model:'NVIDIA SN3420', p25:48, p100:12, desc:'48 × 25G SFP28 + 12 × 100G QSFP28'},
+    big:{model:'NVIDIA SN3700C', p25:0, p100:32, desc:'32 × 100G QSFP28'},
+    alt:'Cumulus Linux or Onyx with RoCE lossless profile', oob:'Any managed 24-port 1GbE', optics:'NVIDIA LinkX DACs, AOCs and optics'}
+};
+
+const state = {
+  platform:'ws-hpe', model:'auto', swVendor:'aruba',
+  profile:'general', vms:60, vcpu:4, ram:16, disk:150, growth:30, ratio:4, freeTarget:20,
+  cluster:'HCI-CL01', licModel:'perpetual', targetOS:'2025', legacy:false, nodesMode:'auto', nodesFixed:3, F:1, cpuVendor:'auto', sockets:'auto', coresFix:'auto', maxCores:32, channels:'auto', media:'auto', resPref:'auto',
+  topo:'auto', proto:'iWARP', speed:'auto', dist:'rack', uplinks:2, uplinkSpeed:100, uplinkDist:'remote', witness:'Cloud',
+  mgmtVlan:100, vmVlans:'200,201', storVlanA:711, storVlanB:712, oobA:'10.10.0.11', oobB:'10.10.0.12', oobMask:24, oobGw:'10.10.0.1', ntp:'10.10.0.1',
+  upsMode:'2n', upsVendor:'apc', runtime:10, supply:'auto', pduType:'metered', powerGrowth:20, otherCount:1, otherW:150, rackSize:'auto', rackReserve:25,
+  gRole:'sql', gNodes:2, gVcpu:16, gRam:128, gUsable:4, gIops:20000, gMBps:600, gDisk:'pv2', gPlace:'aset', gFamily:'auto',
+  iFamily:'auto', iDisk:'premium', ahb:true
+};
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const n2 = (v,d=2) => Number(v).toLocaleString('en-GB',{minimumFractionDigits:d,maximumFractionDigits:d});
+const n0 = v => Math.round(v).toLocaleString('en-GB');
+
+/* ---------- S2D maths ---------- */
+function dualParity(nodes, allFlash){
+  if (nodes < 4) return null;
+  if (allFlash){ if (nodes<=6) return {eff:.5,scheme:'RS 2+2'}; if (nodes<=8) return {eff:4/6,scheme:'RS 4+2'}; if (nodes<=15) return {eff:.75,scheme:'RS 6+2'}; return {eff:.8,scheme:'LRC (12,2,1)'}; }
+  if (nodes<=6) return {eff:.5,scheme:'RS 2+2'}; if (nodes<=11) return {eff:4/6,scheme:'RS 4+2'}; return {eff:8/11,scheme:'LRC (8,2,1)'};
+}
+function effOf(res, N, allFlash, d){
+  const dp = dualParity(N, allFlash);
+  switch (res){
+    case 'mirror2': return .5; case 'mirror3': return 1/3; case 'nested2': return .25;
+    case 'parity2': return dp ? dp.eff : null;
+    case 'map': return dp ? 1/(0.2*3 + 0.8/dp.eff) : null;
+    case 'nestedmap': { const n = Math.max(2, Math.min(d||6, 7)); return 1/(0.2*4 + 0.8/(((n-1)/n)/2)); }
+  }
+  return null;
+}
+function resolveRes(N){
+  if (state.resPref !== 'auto') return state.resPref;
+  if (N === 2) return 'nested2';
+  if (PROFILES[state.profile].io === 'low' && N >= 4) return 'map';
+  return 'mirror3';
+}
+function pickDrives(N, rawNeedTiB, media, m){
+  const hdd = media === 'HDD', sizes = hdd ? HDDS : FLASH, slots = m.bays[media];
+  const pref = Math.min(slots, 12), resv = Math.min(N, 4);
+  const calc = S => Math.max(4, Math.ceil((rawNeedTiB/(S*T2T) + resv)/N));
+  for (const lim of [pref, slots]) for (const S of sizes){ const d = calc(S); if (d <= lim) return finish(S, d, lim === pref); }
+  return null;
+  function finish(S, d, preferred){
+    const out = {S, d, preferred, slots, cacheCount:0, cacheTB:0};
+    if (hdd){
+      let c = [2,3,4].find(k => d % k === 0 && d/k >= 2 && k <= (m.cacheBays||0)) || 2;
+      let cs = CACHE.find(z => c*z >= 0.1*d*S);
+      if (!cs){ c = Math.min(4, m.cacheBays||4); cs = CACHE[CACHE.length-1]; }
+      out.cacheCount = c; out.cacheTB = cs;
+    }
+    return out;
+  }
+}
+function pickDimm(need, sockets, ch, dpcMax, ddr){
+  const slots = sockets*ch, sizes = ddr === 'DDR4' ? [16, 32, 64, 128] : DIMMS;
+  for (let dpc = 1; dpc <= dpcMax; dpc++) for (const z of sizes) if (slots*dpc*z >= need) return {count:slots*dpc, size:z, total:slots*dpc*z, dpc};
+  return null;
+}
+function storageNet(N, media, d){
+  const topo = state.topo === 'auto' ? (N === 2 ? 'switchless' : 'switched') : state.topo;
+  const speed = state.speed === 'auto' ? ((media === 'NVMe' && (PROFILES[state.profile].io === 'high' || d >= 12)) ? 100 : 25) : +state.speed;
+  const ports = topo === 'switched' ? 2 : N === 2 ? 2 : 2*(N-1);
+  return {topo, speed, ports};
+}
+function needs(){
+  const s = state, g = 1 + s.growth/100, need = {vcpu:s.vms*s.vcpu*g, ram:s.vms*s.ram*g, dataTiB:s.vms*s.disk*g/1024};
+  need.cores = need.vcpu/s.ratio;
+  need.usableTiB = need.dataTiB/(1 - Math.min(0.9, s.freeTarget/100));
+  return need;
+}
+
+/* Expand the platform's models by CPU vendor and socket choice */
+function modelList(P){
+  const s = state, out = [];
+  P.models.forEach(m0 => {
+    if (s.cpuVendor !== 'auto' && m0.cpuv !== s.cpuVendor) return;
+    if (!s.legacy && m0.gen !== 'current') return;
+    if (P.os === 'ws' && !m0.os.includes(s.targetOS)) return;
+    const ch = m0.ch ?? (s.channels === 'auto' ? (m0.cpuv === 'amd' ? 12 : 8) : +s.channels);
+    const base = {...m0, ch};
+    if (s.sockets === '2' && m0.sockets !== 2) return;
+    if (s.sockets === 'auto' && m0.sockets === 2 && !m0.native1){
+      const b1 = {}; Object.entries(m0.bays).forEach(([k,v]) => b1[k] = k === 'NVMe' ? Math.floor(v/2) : v);
+      out.push(base);
+      out.push({...base, id:m0.id + '-1P', sockets:1, oneOfTwo:true, autoVariant:true, bays:b1, note:`${m0.note} · 1 of 2 sockets fitted`});
+      return;
+    }
+    if (s.sockets === '1' && m0.sockets === 2){
+      const b = {};
+      Object.entries(m0.bays).forEach(([k,v]) => b[k] = k === 'NVMe' ? Math.floor(v/2) : v);
+      out.push({...base, sockets:1, oneOfTwo:true, bays:b, note:`${m0.note} · 1 of 2 sockets fitted`});
+      return;
+    }
+    out.push(base);
+  });
+  const rank = m => (m.edge ? 2 : 0) + (s.sockets === '1' && !m.native1 ? 1 : 0);
+  out.sort((a,b) => rank(a) - rank(b));
+  return out.filter(m => s.model === 'auto' || m.id === s.model).filter((m,i,arr) => !(m.autoVariant && s.model === 'auto' && false));
+}
+
+/* ---------- On-prem sizing ---------- */
+function sizeOnPrem(){
+  const s = state, P = PLATFORMS[s.platform], prof = PROFILES[s.profile], notes = [], need = needs();
+  const models = modelList(P);
+  const F = +s.F;
+  const Ns = s.nodesMode !== 'fixed' ? Array.from({length:15}, (_,i) => i+2).filter(n => n > F) : [Math.max(2, Math.min(16, Math.round(s.nodesFixed)))];
+  const autoMedia = prof.io === 'low' && need.usableTiB > 30 ? 'HDD' : 'NVMe';
+  const cand = (N, m) => {
+    if (N <= F) return null;
+    let media = s.media === 'auto' ? autoMedia : s.media;
+    if (!m.bays[media]){ if (s.media !== 'auto') return null; media = m.bays.NVMe ? 'NVMe' : Object.keys(m.bays)[0]; }
+    if (media === 'HDD' && !m.cacheBays) return null;
+    const allFlash = media !== 'HDD';
+    const res = resolveRes(N), r = RES[res];
+    if (N < r.min || N > r.max) return null;
+    const active = N - F, corePerNode = need.cores/active + HOST_CORES;
+    const fixedC = s.coresFix !== 'auto' ? +s.coresFix : 0;
+    if (fixedC && fixedC > m.maxCps) return null;
+    const cps = fixedC || CORE_OPTS[m.cpuv].filter(o => o <= m.maxCps).find(o => o*m.sockets >= corePerNode);
+    if (!cps) return null;
+    const cpuShort = fixedC && fixedC*m.sockets < corePerNode;
+    let e = effOf(res, N, allFlash, 6); if (!e) return null;
+    let dr = pickDrives(N, need.usableTiB/e, media, m); if (!dr) return null;
+    if (res === 'nestedmap'){ e = effOf(res, N, allFlash, dr.d); dr = pickDrives(N, need.usableTiB/e, media, m); if (!dr) return null; }
+    const cacheMeta = 4*dr.cacheCount*dr.cacheTB;
+    const ramPerNode = need.ram/active + HOST_RAM + cacheMeta;
+    const dimm = pickDimm(ramPerNode, m.sockets, m.ch, m.dpc, m.ddr); if (!dimm) return null;
+    const net = storageNet(N, media, dr.d);
+    if (net.topo === 'switchless' && N > 4) return null;
+    const preferred = (fixedC ? !cpuShort : cps <= s.maxCores) && dimm.dpc === 1 && dr.preferred;
+    const S = dr.S*T2T, rawTiB = N*dr.d*S, reserveTiB = Math.min(N,4)*S, usableTiB = (rawTiB - reserveTiB)*e;
+    const coresNode = m.sockets*cps, vcpuCap = active*(coresNode - HOST_CORES)*s.ratio, ramCap = active*(dimm.total - HOST_RAM - cacheMeta);
+    // fit score: average over-provisioning across compute, memory and storage, plus small penalties
+    const over = [vcpuCap/need.vcpu, ramCap/need.ram, usableTiB/need.usableTiB].map(x => Math.max(0, x - 1));
+    const score = over[0]*1 + over[1]*1 + over[2]*0.8 + (m.oneOfTwo ? 0.25 : 0) + (m.gen !== 'current' ? 0.1 : 0) + N*0.04;
+    return {N, m, media, allFlash, res, e, active, cps, cpuShort, corePerNode, dr, dimm, cacheMeta, net, preferred, rawTiB, reserveTiB, usableTiB, coresNode, vcpuCap, ramCap, over, score};
+  };
+  // For each node count pick the best-fitting model; 'auto' takes the smallest node count with a preferred fit, 'efficient' the lowest score overall
+  const perN = Ns.map(N => { const cs = models.map(m => cand(N, m)).filter(Boolean); const pick = arr => arr.sort((x,y) => x.score - y.score)[0]; return {N, best: pick(cs.filter(c => c.preferred)), any: pick(cs)}; });
+  let best = null, first = null;
+  if (s.nodesMode === 'efficient'){
+    const pool = perN.map(x => x.best).filter(Boolean);
+    best = pool.sort((x,y) => x.score - y.score)[0] || null;
+    first = perN.map(x => x.any).filter(Boolean).sort((x,y) => x.score - y.score)[0] || null;
+  } else {
+    for (const x of perN){ if (!first && x.any) first = x.any; if (x.best){ best = x.best; break; } }
+  }
+  const b = best || first;
+  if (!b) return {kind:'onprem', need, notes:[{lvl:'bad', t: !models.length ? `${P.label} has no ${s.cpuVendor === 'amd' ? 'AMD EPYC' : s.cpuVendor === 'intel' ? 'Intel Xeon' : ''} ${s.sockets === '1' ? 'single-socket ' : s.sockets === '2' ? 'dual-socket ' : ''}model in this list${P.os === 'ws' ? ` certified for Windows Server ${s.targetOS}` : ''}${s.legacy ? '' : ' (previous generations hidden)'}. Change the OS, CPU platform, socket count or include older models.` : s.nodesMode === 'fixed' ? `No ${s.model === 'auto' ? P.label : s.model} configuration fits ${Ns[0]} nodes. Try another model, larger drives or another resiliency type.` : `No ${P.label} configuration up to 16 nodes fits. Reduce the workload, change the media or split it across clusters.`}]};
+  Object.assign(b, {kind:'onprem', need, P});
+  if (b.cpuShort) notes.push({lvl:'bad', t:`${b.m.sockets} × ${b.cps} cores per node can't carry this workload with ${s.F} node${+s.F === 1 ? '' : 's'} down: each surviving node needs ~${Math.ceil(b.corePerNode)} cores at ${s.ratio}:1. Add nodes, raise the vCPU ratio, reduce the workload, or use N+0 knowingly.`});
+  // where is spare capacity coming from? flag per-node minimums that the workload can't fill
+  const minDimm = b.m.sockets*b.m.ch*(b.m.ddr === 'DDR4' ? 16 : 16);
+  const minCores = CORE_OPTS[b.m.cpuv][0]*b.m.sockets;
+  const sizesF = b.media === 'HDD' ? HDDS : FLASH;
+  const floors = [];
+  if (b.dimm.total === minDimm && b.over[1] > 0.4) floors.push(`memory is at the platform minimum (${b.dimm.count} × ${b.dimm.size} GB, every channel populated)`);
+  if (b.coresNode === minCores && b.over[0] > 0.4) floors.push(`CPU is at the smallest core count (${b.m.sockets} × ${b.cps} cores)`);
+  if (b.dr.d === 4 && b.dr.S === sizesF[0] && b.over[2] > 0.4) floors.push(`storage is at the S2D minimum of 4 × ${b.dr.S} TB per node`);
+  if (floors.length) notes.push({lvl:'warn', t:`Spare capacity comes from per-node minimums: ${floors.join('; ')}. Each extra node adds that floor again. Fewer, larger nodes (Node count → Best utilisation) or a single-socket model use it better.`});
+  b.floors = floors;
+  if (!best) notes.push({lvl:'warn', t:`No configuration met every preference (≤${s.maxCores} cores/socket, one DIMM per channel, ≤12 drives). Showing the closest fit.`});
+  if (b.dimm.dpc === 2) notes.push({lvl:'warn', t:`Memory needs two DIMMs per channel, which lowers memory speed. A larger DIMM size or another node avoids it.`});
+  if (F === 0) notes.push({lvl:'warn', t:`N+0: a node failure or patch reboot leaves VMs with nowhere to run. N+1 is the minimum for production.`});
+  if (b.N === 2 && !['nested2','nestedmap'].includes(b.res)) notes.push({lvl:'warn', t:`2-node cluster without nested resiliency survives one failure only.`});
+  if (s.media !== 'auto' && s.media !== b.media) notes.push({lvl:'info', t:`${b.m.name} has no ${s.media} option, so ${b.media} is used.`});
+  if (b.media === 'SSD') notes.push({lvl:'info', t:`SAS/SATA SSD needs a pass-through HBA. NVMe connects directly and needs none.`});
+  if (b.m.gen !== 'current') notes.push({lvl:'warn', t:`${b.m.name} is a ${b.m.gen === 'legacy' ? 'legacy' : 'previous'}-generation platform (${b.m.g}). Check remaining vendor support life, keep firmware and drivers on the vendor's validated baseline (${b.P.vendor === 'dell' ? 'Dell SBE / support matrix' : b.P.vendor === 'fujitsu' ? 'Fujitsu ServerView / eLCM update baseline' : b.P.vendor === 'lenovo' ? 'Lenovo XClarity update baseline / ThinkAgile MX Best Recipe' : 'HPE SPP'}), and buy only NICs, drives and HBAs listed for ${b.P.os === 'al' ? 'Azure Local' : 'Windows Server ' + s.targetOS}.`});
+  if (b.m.skylake && s.targetOS === '2025') notes.push({lvl:'warn', t:`Windows Server 2025 on ${b.m.name} needs 2nd Gen Xeon Scalable (Cascade Lake). 1st Gen (Skylake) CPUs are not on Microsoft's supported processor list for 2025.`});
+  if (b.P.os === 'al' && b.m.g === '14G') notes.push({lvl:'info', t:`${b.m.name}: Dell supports 14G AX nodes on Azure Local 24H2 and Windows Server 2022, not Windows Server 2025.`});
+  if (b.P.os === 'ws') notes.push({lvl:'info', t:`S2D support needs the server listed in the Windows Server Catalog for Windows Server ${s.targetOS} with the Software-Defined Data Center (SDDC) AQ, and every NIC, drive and HBA carrying the same listing.`});
+  if (b.m.oneOfTwo) notes.push({lvl:'warn', t:`${b.m.name} is a 2-socket chassis running one CPU: only half the DIMM slots work, and PCIe slots and NVMe bays wired to the second socket are unavailable (NVMe bays halved here). A single-socket model avoids this.`});
+  if (b.m.sockets === 1) notes.push({lvl:'info', t:`Single socket: one NUMA node, no cross-socket memory traffic, and Windows Server licensing still needs at least 16 cores per server. ${b.m.cpuv === 'amd' ? 'EPYC 9005 reaches 160 cores per socket with 12 memory channels, so 1P often replaces a 2P Xeon build.' : 'Xeon tops out lower per socket, so 1P Intel suits smaller nodes.'}`});
+  if (b.m.cpuv === 'amd' && P.os === 'al') notes.push({lvl:'info', t:`AMD in Azure Local: the DL145 Gen11 is the validated EPYC option in this list. Larger EPYC platforms run as Windows Server S2D.`});
+  if (P.vendor === 'fujitsu') notes.push({lvl:'info', t:`Fujitsu PRIMERGY servers are now sold and supported by Fsas Technologies (a Fujitsu company). Confirm the model, controller and NICs carry the Windows Server ${s.targetOS} SDDC listing; PRIMERGY isn't in the Azure Local list used here.`});
+  if (P.vendor === 'hpe') notes.push({lvl:'info', t:`HPE: use one NIC vendor across the OCP and PCIe adapters. Mixing vendors isn't supported in the validated configuration.`});
+  if (P.vendor === 'lenovo') notes.push({lvl:'info', t:`Lenovo: confirm the model and every option on Lenovo ServerProven for ${P.os === 'al' ? 'Azure Local' : 'Windows Server ' + s.targetOS}, keep firmware on the ${P.os === 'al' ? 'ThinkAgile MX Best Recipe' : 'XClarity update baseline'}, and use Lenovo XClarity Integrator for Windows Admin Center for Cluster-Aware Updating of firmware and drivers.`});
+  if (P.os === 'al') notes.push({lvl:'info', t:`Azure Local: nodes register with Azure Arc and need outbound HTTPS to Azure. Billing is a per-physical-core host fee; Windows Server guests need the Windows Server subscription add-on or Hybrid Benefit.`});
+  if (s.proto === 'RoCEv2') notes.push({lvl:'info', t:`RoCEv2 needs DCB (PFC + ETS) on hosts${b.net.topo === 'switched' ? ' and both switches' : ''}: SMB on priority 3, cluster heartbeat on priority 7. iWARP works without DCB.`});
+  if (s.proto === 'iWARP' && P.vendor !== 'generic') notes.push({lvl:'info', t:`iWARP limits ${P.vendor === 'dell' ? 'Dell' : P.vendor === 'fujitsu' ? 'Fujitsu' : P.vendor === 'lenovo' ? 'Lenovo' : 'HPE'} NIC choice to Intel E810${b.m.gen !== 'current' ? ' or, on older platforms, Marvell FastLinQ 41000' : ''}. Broadcom and NVIDIA adapters are RoCEv2 only.`});
+  if (b.net.topo === 'switchless' && b.N > 2) notes.push({lvl:'info', t:`${b.N}-node switchless full mesh uses ${b.net.ports} storage ports per node.${P.os === 'ws' ? ' Supported on Azure Local; check before using on Windows Server.' : ''}`});
+  if (s.swVendor === 'aruba' && b.net.speed === 100 && b.net.topo === 'switched') notes.push({lvl:'info', t:`Aruba CX 8360 is validated for 10/25 GbE only, so 100 GbE storage uses the CX 8325-32C.`});
+  if (s.ratio > 6) notes.push({lvl:'warn', t:`A vCPU ratio of ${s.ratio}:1 suits light VDI only. CPU-ready time rises quickly beyond 6:1.`});
+  if (s.profile === 'sql' && s.ratio > 2) notes.push({lvl:'warn', t:`SQL workloads normally run at 1:1 to 2:1 and are licensed per core.`});
+  b.notes = notes;
+  return b;
+}
+
+/* ---------- Azure catalogue ---------- */
+const AZ_FAM = {
+  F:{ratio:2, sizes:[2,4,8,16,32,48,64], name:n => `Standard_F${n}as_v6`, label:'Fasv6'},
+  D:{ratio:4, sizes:[2,4,8,16,32,48,64,96], name:n => `Standard_D${n}s_v6`, label:'Dsv6'},
+  E:{ratio:8, sizes:[2,4,8,16,20,32,48,64,96], name:n => `Standard_E${n}s_v6`, label:'Esv6'}
+};
+const AZ_FAM_D = {
+  D:{ratio:4, sizes:[2,4,8,16,32,48,64,96], name:n => `Standard_D${n}ds_v6`, label:'Ddsv6'},
+  E:{ratio:8, sizes:[2,4,8,16,20,32,48,64,96], name:n => `Standard_E${n}ds_v6`, label:'Edsv6'}
+};
+const PREM = [ {t:'P10',g:128,iops:500,mb:100}, {t:'P15',g:256,iops:1100,mb:125}, {t:'P20',g:512,iops:2300,mb:150}, {t:'P30',g:1024,iops:5000,mb:200},
+  {t:'P40',g:2048,iops:7500,mb:250}, {t:'P50',g:4096,iops:7500,mb:250}, {t:'P60',g:8192,iops:16000,mb:500}, {t:'P70',g:16384,iops:18000,mb:750}, {t:'P80',g:32767,iops:20000,mb:900} ];
+const STD = PREM.map(p => ({...p, t:p.t.replace('P','E'), iops:p.g <= 4096 ? 500 : 2000, mb:p.g <= 4096 ? 100 : 400}));
+function fitSize(fams, vcpu, ram){
+  let best = null;
+  for (const [k,f] of Object.entries(fams)){
+    const n = f.sizes.find(z => z >= vcpu && z*f.ratio >= ram);
+    if (!n) continue;
+    const c = {fam:k, n, ram:n*f.ratio, name:f.name(n), label:f.label};
+    if (!best || c.n < best.n || (c.n === best.n && c.ram < best.ram)) best = c;
+  }
+  return best;
+}
+function sizeAzS2D(){
+  const s = state, N = +s.gNodes, copies = N === 2 ? 2 : 3, notes = [];
+  const fams = s.gFamily === 'auto' ? AZ_FAM_D : {[s.gFamily]: AZ_FAM_D[s.gFamily]};
+  const vm = fitSize(fams, s.gVcpu, s.gRam);
+  const rawTiB = s.gUsable*copies, perVM = rawTiB/N;
+  let d = Math.max(2, Math.ceil(perVM/4)); if (d > 16) d = 16;
+  let gib = Math.ceil(perVM*1024/d/64)*64;
+  const iopsDisk = Math.ceil(s.gIops*copies/(N*d)), mbDisk = Math.ceil(s.gMBps*copies/(N*d));
+  let disk;
+  if (s.gDisk === 'premium'){
+    const t = PREM.find(p => p.g >= gib && p.iops >= iopsDisk && p.mb >= mbDisk) || PREM[PREM.length-1];
+    disk = {type:'Premium SSD', tier:t.t, gib:t.g, iops:t.iops, mb:t.mb, short:iopsDisk > t.iops || mbDisk > t.mb};
+    gib = t.g;
+  } else {
+    const ultra = s.gDisk === 'ultra';
+    const maxIops = ultra ? Math.min(400000, 300*gib) : Math.min(80000, 500*gib);
+    const iops = Math.max(3000, Math.min(maxIops, iopsDisk));
+    const maxMb = ultra ? 10000 : Math.min(1200, iops*0.25);
+    const mb = Math.max(125, Math.min(maxMb, mbDisk));
+    disk = {type: ultra ? 'Ultra Disk' : 'Premium SSD v2', tier:`${gib} GiB`, gib, iops, mb, short:iopsDisk > maxIops || mbDisk > maxMb};
+  }
+  const usableTiB = N*d*gib/1024/copies;
+  if (!vm) notes.push({lvl:'bad', t:`No v6 size reaches ${s.gVcpu} vCPU and ${s.gRam} GiB. Scale out or use an M-series size.`});
+  if (disk.short) notes.push({lvl:'warn', t:`Per-disk performance target (${n0(iopsDisk)} IOPS, ${n0(mbDisk)} MB/s) exceeds what this disk can provision. Add disks or use Premium SSD v2 / Ultra.`});
+  notes.push({lvl:'info', t:`Writes go to ${copies} copies over the VM network (no RDMA in Azure VMs), so the VM must carry about ${n0(s.gMBps*(copies-1))} MB/s of replication on top of client traffic. Check the size's network bandwidth and uncached disk IOPS limit (≥${n0(s.gIops*copies/N)} IOPS per VM).`});
+  notes.push({lvl:'info', t:`Set up as Microsoft recommends for S2D in VMs: no cache tier, disable automatic drive replacement, raise the spaceport HwTimeout to 30 seconds, and grow by adding identical disks to every VM rather than resizing.`});
+  if (s.gPlace === 'zones') notes.push({lvl:'warn', t:`Across zones every mirrored write crosses a zone boundary, which adds latency. Microsoft's S2D-in-VM guidance uses an availability set; test latency before choosing zones.`});
+  if (N === 2) notes.push({lvl:'info', t:`A 2-VM guest cluster needs a witness. A cloud witness in a storage account is the usual choice.`});
+  if (s.gRole === 'sql') notes.push({lvl:'info', t:`SQL Server FCI can also use Azure shared disks or Premium file shares instead of S2D. Use a distributed network name (DNN) so no load balancer is needed.`});
+  return {kind:'az-s2d', N, copies, vm, d, gib, disk, iopsDisk, mbDisk, usableTiB, notes};
+}
+function sizeAzIaas(){
+  const s = state, notes = [], g = 1 + s.growth/100;
+  const fams = s.iFamily === 'auto' ? AZ_FAM : {[s.iFamily]: AZ_FAM[s.iFamily]};
+  const vm = fitSize(fams, s.vcpu, s.ram);
+  const dataGiB = s.disk/(1 - Math.min(0.9, s.freeTarget/100));
+  let disk;
+  if (s.iDisk === 'pv2') disk = {type:'Premium SSD v2', tier:`${Math.ceil(dataGiB/64)*64} GiB`, gib:Math.ceil(dataGiB/64)*64, iops:3000, mb:125};
+  else { const tiers = s.iDisk === 'premium' ? PREM : STD, t = tiers.find(p => p.g >= dataGiB) || tiers[tiers.length-1]; disk = {type: s.iDisk === 'premium' ? 'Premium SSD' : 'Standard SSD', tier:t.t, gib:t.g, iops:t.iops, mb:t.mb}; }
+  if (!vm) notes.push({lvl:'bad', t:`No v6 size reaches ${s.vcpu} vCPU and ${s.ram} GiB.`});
+  else if (vm.n > s.vcpu || vm.ram > s.ram*1.5) notes.push({lvl:'info', t:`${vm.name} gives ${vm.n} vCPU / ${vm.ram} GiB against ${s.vcpu} vCPU / ${s.ram} GiB asked. Azure sizes step in fixed ratios, so some headroom is unavoidable.`});
+  notes.push({lvl:'info', t:`Azure vCPUs aren't overcommitted, so ${n0(s.vms*(vm?vm.n:s.vcpu))} vCPU in Azure compare with ${n0(s.vms*s.vcpu/s.ratio)} physical cores on-prem at ${s.ratio}:1.`});
+  notes.push({lvl:'info', t:`Growth is added later by scaling out, so the build covers today's ${s.vms} VMs. At the end of the growth allowance that becomes about ${n0(s.vms*g)} VMs.`});
+  if (s.ahb) notes.push({lvl:'info', t:`Azure Hybrid Benefit needs Windows Server licences with Software Assurance or a qualifying subscription.`});
+  return {kind:'az-iaas', vm, disk, dataGiB, notes};
+}
+
+/* ---------- BOM ---------- */
+function linkMedia(speed, dist){
+  const f = {10:'SFP+', 25:'SFP28', 100:'QSFP28'}[speed];
+  if (dist === 'rack') return [{item:`${speed}G ${f} passive DAC`, spec:'1–3 m, twinax', per:1}];
+  if (dist === 'adjacent') return [{item:`${speed}G ${f} AOC`, spec:'5–10 m, active optical', per:1}];
+  const opt = {10:'10GBASE-SR SFP+', 25:'25GBASE-SR SFP28', 100:'100GBASE-SR4 QSFP28'}[speed];
+  return [{item:`${opt} transceiver`, spec:'850 nm, multimode, up to 100 m on OM4', per:2}, {item: speed === 100 ? 'OM4 MPO-12 trunk' : 'OM4 LC-LC duplex patch', spec:'Length to suit', per:1}];
+}
+function bmcFor(m, vendor){
+  if (vendor === 'hpe'){
+    const v = /Gen12/.test(m.name) ? 'iLO 7' : /Gen11/.test(m.name) ? 'iLO 6' : 'iLO 5';
+    return {ctl:v, items:[{item:`HPE iLO Advanced licence (${v})`, spec:'Per server. iLO Standard is free; Advanced adds graphical remote console after the OS boots, full virtual media, directory (AD/LDAP) and 2FA login, and alerting', note:'Needed for remote build and support. Some Compute Ops Management tiers bundle it; check before buying both'}]};
+  }
+  if (vendor === 'dell'){
+    const ten = /(770|670|7725|6725|7715|6715)$/.test(m.id);
+    const ctl = ten ? 'iDRAC10' : 'iDRAC9';
+    const items = [{item:`Dell ${ctl} Enterprise licence`, spec:`Per server. ${ten ? 'iDRAC10 Core (free) has no virtual console or virtual media' : 'iDRAC9 Express (standard on 600+ series) lacks virtual console and media'}; Enterprise adds them plus SSO, 2FA and remote syslog`, note:'Datacenter tier only if you need its extra telemetry features'}];
+    items.push({item:/^AX-/.test(m.id) ? 'OpenManage Integration for WAC: Premium for Microsoft HCI Solutions' : 'OpenManage Integration for WAC: Premium for PowerEdge', spec:'Perpetual, per server; Base is free', note:'Needed for Cluster-Aware Updating of firmware and drivers from Windows Admin Center'});
+    return {ctl, items};
+  }
+  if (vendor === 'fujitsu'){
+    const c = m.bmc || 'iRMC S6';
+    return {ctl:c, items:[
+      {item:`Fujitsu iRMC Advanced Pack (${c})`, spec:'Per server: Advanced Video Redirection (HTML5 remote console) and virtual media. Web UI, Redfish, SNMP and AD/LDAP are standard', note:'Factory PYBRMC44 or field S26361-F1790-L244'},
+      {item:'Fujitsu iRMC eLCM licence', spec:'Embedded Lifecycle Management: offline firmware and driver updates from the iRMC (needs the SD card option)', note:'Recommended for firmware baselines; factory PYBLCM14 or field PY-LCM14'}]};
+  }
+  if (vendor === 'lenovo'){
+    const c = m.bmc || 'XCC2';
+    if (c === 'XCC3') return {ctl:'XCC3', items:[{item:'Lenovo XClarity Controller 3 (XCC3) Premier upgrade', spec:'Per server. XCC3 Standard has no graphical remote console or virtual media; Premier adds them, plus remote OS deployment from XClarity Administrator or One', note:'Select Premier in the factory configuration (feature on demand)'}]};
+    if (c === 'XCC2') return {ctl:'XCC2', items:[{item:'Lenovo XClarity Controller 2 (XCC2) Platinum upgrade', spec:'Per server. XCC2 Standard has no graphical remote console or virtual media; Platinum adds them, plus console collaboration and System Guard', note:'Field upgrade 7S0X000KWW, or select Platinum in the factory configuration'}]};
+    return {ctl:'XCC', items:[{item:'Lenovo XClarity Controller Enterprise upgrade', spec:'Per server. Advanced adds the graphical remote console; Enterprise adds virtual media and remote OS deployment', note:'Factory feature AUPW (Standard to Enterprise); field 4L47A09132 (Standard to Advanced) + 4L47A09133 (Advanced to Enterprise)'}]};
+  }
+  return {ctl:'BMC', items:[{item:'BMC advanced licence', spec:'Remote console and virtual media', note:''}]};
+}
+function licCalc(b){
+  const s = state, N = b.N, m = b.m, P = b.P;
+  const perCpu = Math.max(8, b.cps), perNode = Math.max(16, perCpu*m.sockets);
+  const L = {perCpu, perNode, total:N*perNode, addPacks:N*(perNode - 16)/2, rows:[]};
+  const add = (item, qty, unit, note) => L.rows.push({item, qty, unit, note});
+  if (P.os === 'al'){
+    add('Azure Local host service', N*b.coresNode, 'physical cores', `All ${b.coresNode} cores per node, billed monthly to Azure`);
+    add(s.licModel === 'perpetual' ? 'Windows Server Datacenter + SA (Azure Hybrid Benefit)' : 'Windows Server subscription for Azure Local', N*b.coresNode, 'physical cores', 'Covers unlimited Windows Server VMs on the cluster');
+  } else if (s.licModel === 'payg'){
+    add('Windows Server 2025 Datacenter, pay-as-you-go via Azure Arc', L.total, 'licensed cores', `${perNode} per node (8 per CPU and 16 per server minimums apply); billed monthly${s.targetOS !== '2025' ? '. Pay-as-you-go is Windows Server 2025 only' : ''}`);
+  } else {
+    add(`Windows Server ${s.targetOS} Datacenter ${s.licModel === 'subscription' ? '(CSP subscription)' : '(perpetual + Software Assurance)'}`, L.total, 'licensed cores', `${N} × ${perNode} cores = ${N} × 16-core base licence + ${L.addPacks} × 2-core packs`);
+  }
+  const bm = bmcFor(m, P.vendor);
+  bm.items.forEach(x => add(x.item, N, 'servers', x.note));
+  const MG = UPS_MGMT[s.upsVendor] || UPS_MGMT.apc;
+  if (s.upsMode === '2n' || s.upsMode === 'n') add(MG.sw, N, 'nodes', MG.swNote);
+  L.bmc = bm;
+  L.notes = [
+    'Storage Spaces Direct needs Windows Server Datacenter on every node; Standard edition does not include it.',
+    'License every node for its full core count: VMs move between nodes, and failover capacity must be covered too.',
+    s.licModel === 'perpetual' ? 'Software Assurance adds Azure Hybrid Benefit, failover and new-version rights.' : s.licModel === 'subscription' ? 'CSP subscriptions run 1 or 3 years and include new-version rights.' : 'Pay-as-you-go via Azure Arc needs each node connected to Azure and gives no perpetual rights.'
+  ];
+  return L;
+}
+function nicExamples(vendor, speed, proto, old){
+  if (old && proto === 'iWARP' && speed === 25) return 'Marvell (QLogic) FastLinQ QL41262 · Intel E810-XXV';
+  if (speed === 100) return proto === 'iWARP' ? 'Intel E810-CQDA2' + (vendor === 'generic' ? ' · Chelsio T62100-CR' : '') : 'NVIDIA ConnectX-6 Dx / ConnectX-7 · Intel E810-CQDA2';
+  if (proto === 'iWARP') return vendor === 'generic' ? 'Intel E810-XXVDA2 · Chelsio T6225-CR · Marvell QL41262' : `Intel E810-XXV 2-port (${vendor === 'dell' ? 'Dell' : vendor === 'fujitsu' ? 'Fujitsu' : vendor === 'lenovo' ? 'Lenovo ThinkSystem' : 'HPE'}-branded)`;
+  if (vendor === 'fujitsu') return 'NVIDIA ConnectX-6 Lx · Intel E810 · Broadcom 57414 (Fujitsu-qualified)';
+  if (vendor === 'lenovo') return 'ThinkSystem NVIDIA ConnectX-6 Lx · ThinkSystem Broadcom 57414 · ThinkSystem Intel E810';
+  return vendor === 'hpe' ? 'HPE NVIDIA MCX631 (ConnectX-6 Lx) · Broadcom BCM57414 · Intel E810' : vendor === 'dell' ? 'NVIDIA ConnectX-6 Lx · Broadcom 57414 · Intel E810 (Dell-branded)' : 'NVIDIA ConnectX-6 Lx · Intel E810-XXVDA2 · Broadcom 57414';
+}
+function buildOnPrem(b){
+  const s = state, bom = [], N = b.N, m = b.m, P = b.P;
+  const add = (cat, item, spec, qty, note='') => { if (qty > 0) bom.push({cat, item, spec, qty, note}); };
+  const tdp = TDP[b.cps] || 250, drvW = b.media === 'HDD' ? 9 : b.media === 'NVMe' ? 12 : 8;
+  const nodeW = 120 + m.sockets*tdp + b.dimm.count*5 + (b.dr.d + b.dr.cacheCount)*drvW + (1 + b.net.ports/2)*20;
+  const psu = [800, 1100, 1500, 1800, 2400].find(w => w >= nodeW*1.25) || 2400;
+  Object.assign(b, {nodeW, psu});
+
+  // switch pair
+  const existing = s.swVendor === 'existing', V = SWITCHES[existing ? 'aruba' : s.swVendor], switched = b.net.topo === 'switched';
+  const p25 = N + (switched && b.net.speed === 25 ? N*b.net.ports/2 : 0) + (s.uplinkSpeed !== 100 ? s.uplinks : 0) + (V.keepalive ? 1 : 0);
+  const p100 = 2 + (switched && b.net.speed === 100 ? N*b.net.ports/2 : 0) + (s.uplinkSpeed === 100 ? s.uplinks : 0);
+  let sw;
+  const fits = c => c && p25 <= c.p25 && p100 <= c.p100;
+  if (fits(V.small)) sw = {...V.small, used25:p25, used100:p100};
+  else if (fits(V.std)) sw = {...V.std, used25:p25, used100:p100};
+  else sw = {...V.big, used25:p25, used100:p100 + Math.ceil(p25/4), breakout:true};
+  b.sw = sw; b.V = V; b.existing = existing;
+
+  const nodeName = m.name;
+  add('Server nodes', nodeName, `${m.u}U · ${m.cpu} · ${m.note} · ~${n0(nodeW)} W est.`, N, P.os === 'al' ? 'Azure Local validated node; order as the integrated solution SKU' : 'Same model, firmware and drive layout on every node');
+  add('Server nodes', 'Processor', `${b.cps}-core ${m.cpu}, ~${tdp} W TDP`, N*m.sockets, `${b.coresNode} cores per node`);
+  add('Server nodes', 'Memory', `${b.dimm.size} GB ${m.ddr} RDIMM · ${b.dimm.dpc} DIMM per channel`, N*b.dimm.count, `${b.dimm.total} GB per node, all ${m.sockets*m.ch} channels populated`);
+  add('Server nodes', 'Boot device', m.boot, N, 'OS only, not in the pool');
+  if (b.media !== 'NVMe') add('Server nodes', 'Storage controller', m.hba || 'SAS HBA, pass-through', N, 'RAID mode is not supported for S2D');
+  if (b.dr.cacheCount) add('Server nodes', 'Cache drive', `${b.dr.cacheTB} TB NVMe, mixed-use (≥3 DWPD), rear bays`, N*b.dr.cacheCount, `${b.dr.cacheCount} per node`);
+  const form = /E3\.S/.test(m.note) ? 'E3.S' : 'U.2/U.3';
+  add('Server nodes', 'Capacity drive', `${b.dr.S} TB ${b.media === 'HDD' ? '7.2k SAS HDD, 3.5"' : b.media === 'NVMe' ? `NVMe ${form}, read-intensive (≥1 DWPD), PLP` : 'SAS SSD, read-intensive, PLP'}`, N*b.dr.d, `${b.dr.d} per node`);
+  add('Server nodes', 'Management / compute NIC', `2 × 25 GbE SFP28 OCP 3.0 (${P.vendor === 'generic' ? 'Intel E810 / Broadcom 57414' : (s.proto === 'iWARP' ? 'Intel E810' : 'same vendor as storage NIC')})`, N, 'SET team: management + VM traffic');
+  add('Server nodes', 'Storage RDMA NIC', `2-port ${b.net.speed} GbE ${b.net.speed === 100 ? 'QSFP28/QSFP56' : 'SFP28'} PCIe, ${s.proto}: ${nicExamples(P.vendor, b.net.speed, s.proto, m.gen !== 'current')}`, N*Math.ceil(b.net.ports/2), `${b.net.ports} storage ports per node${b.net.ports > 2 ? ', split across cards for redundancy' : ''}`);
+  add('Server nodes', 'Power supply', `${psu} W hot-plug, Titanium/Platinum`, N*2, 'Redundant pair per node, fed from A and B PDUs');
+  add('Server nodes', 'Rails + cable management arm', 'Sliding rails', N);
+  bmcFor(m, P.vendor).items.forEach(x => add('Server nodes', x.item, x.spec, N, x.note));
+
+  // switching
+  if (!existing){
+    add('Switching', `${sw.model} ToR switch`, `${sw.desc} · ${V.mlag} pair · DCB (PFC/ETS), LLDP`, 2, `Azure Local validated · ${V.alt}`);
+    if (s.swVendor !== 'aruba') add('Switching', 'Switch PSU + fan kits', 'Power-to-port airflow (PSU-side intake) so switches mounted ports-to-rear draw from the cold aisle', 4);
+    else add('Switching', 'Fans and PSUs', 'Included in the Aruba power-to-port bundle (6 fans, 2 PSUs per switch)', 2, 'Power-to-port so switches mounted ports-to-rear draw from the cold aisle');
+  }
+  const oobPorts = N + (existing ? 0 : 2) + 1;
+  add('Switching', 'Out-of-band switch', `${existing ? 'Managed' : V.oob}${oobPorts > 22 ? ', 48-port' : ''}`, 1, 'BMC and switch management ports');
+
+  // cabling
+  const linkRows = (links, speed, dist, what) => linkMedia(speed, dist).forEach(x => add('Cabling & optics', x.item, x.spec, links*x.per, what));
+  if (sw.breakout && !existing) add('Cabling & optics', '100G QSFP28 → 4 × 25G SFP28 breakout DAC', '1–3 m', 2*Math.ceil(N/4), `Node management/compute ports on the 100G ToR (${N} per switch)`);
+  else linkRows(N*2, 25, s.dist, 'Node management/compute → ToR A/B');
+  if (switched) linkRows(N*b.net.ports, b.net.speed, s.dist, 'Node storage ports → ToR A/B');
+  else linkRows(N === 2 ? b.net.ports : (N*(N-1)/2)*Math.floor(b.net.ports/(N-1)), b.net.speed, 'rack', 'Switchless storage: node ↔ node direct links');
+  if (!existing){
+    add('Cabling & optics', '100G QSFP28 passive DAC', '0.5–1 m', 2, `${V.peer} between ToR A and B`);
+    if (V.keepalive) add('Cabling & optics', '25G SFP28 passive DAC', '0.5–1 m', 1, 'VSX keepalive (routed, separate VRF)');
+  }
+  if (s.uplinks > 0) linkMedia(s.uplinkSpeed, s.uplinkDist).forEach(x => add('Cabling & optics', x.item, x.spec, 2*s.uplinks*x.per, x.per === 2 ? 'ToR uplinks: one optic each end' : 'ToR uplinks to core'));
+  add('Cabling & optics', 'Cat6 patch lead', 'RJ45, 1–3 m', oobPorts, 'BMC, switch management and OOB uplink');
+
+  // software & licensing
+  const LC = licCalc(b); b.lic = LC;
+  LC.rows.filter(r => !/iLO|iDRAC|iRMC|OpenManage|BMC|XClarity/.test(r.item) && !/PowerChute|Intelligent Power|Power Assist|PowerShield/.test(r.item))
+    .forEach(r => add('Software & services', r.item, `${n0(r.qty)} ${r.unit}`, r.qty, r.note));
+  if (P.os === 'al') add('Software & services', 'Azure subscription + Arc registration', 'Resource group, Key Vault, storage account for witness', 1, 'Outbound HTTPS to Azure from every node');
+  if (s.witness === 'Cloud' && P.os !== 'al') add('Software & services', 'Azure storage account', 'Standard general-purpose v2, LRS, for the cloud witness', 1, 'Outbound HTTPS 443 from every node');
+  if (s.witness === 'FileShare') add('Software & services', 'File share witness', 'SMB share on a server outside the cluster', 1);
+  if (s.witness === 'USB') add('Software & services', 'USB witness', 'USB drive on a router/switch that supports SMB 2+', 1, '2-node clusters only');
+  powerRack(b, add);
+  return bom;
+}
+function buildAzS2D(r){
+  const s = state, bom = [], add = (cat, item, spec, qty, note='') => { if (qty > 0) bom.push({cat, item, spec, qty, note}); };
+  add('Compute', r.vm ? r.vm.name : 'No fit', r.vm ? `${r.vm.n} vCPU · ${r.vm.ram} GiB · local temp disk · accelerated networking` : '', r.N, 'Windows Server 2022/2025 Datacenter');
+  add('Storage', `${r.disk.type} data disk`, `${r.disk.tier} · ${n0(r.disk.iops)} IOPS · ${n0(r.disk.mb)} MB/s${r.disk.type !== 'Premium SSD' ? ' provisioned' : ''} · host caching None`, r.N*r.d, `${r.d} per VM, LRS${s.gPlace === 'zones' ? ', zonal' : ''}`);
+  add('Storage', 'OS disk', 'Premium SSD P10, 128 GiB', r.N, 'ReadWrite caching');
+  add('Placement', s.gPlace === 'aset' ? 'Availability set' : 'Availability zones', s.gPlace === 'aset' ? `${Math.max(2, r.N)} fault domains, 5 update domains` : `One VM per zone (${r.N} zones)`, 1);
+  add('Networking', 'Virtual network + subnet', 'Dedicated subnet for cluster VMs, static private IPs', 1, 'NSG allowing cluster, SMB 445 and witness traffic');
+  add('Networking', 'Network interface', 'Accelerated networking on', r.N);
+  if (s.gRole === 'sql') add('Networking', 'Distributed network name (DNN)', 'SQL FCI client access without a load balancer', 1, 'Or an internal Standard Load Balancer for older SQL versions');
+  if (s.gRole === 'file') add('Networking', 'Scale-Out File Server role / DNN', 'Client access point', 1);
+  add('Services', 'Storage account', 'General-purpose v2, LRS, cloud witness', 1);
+  add('Services', 'Azure Bastion or jump host', 'Admin access without public IPs', 1, 'Optional');
+  add('Licensing', 'Windows Server licence', s.ahb ? 'Azure Hybrid Benefit' : 'Pay-as-you-go in VM price', r.N*(r.vm ? r.vm.n : 0), 'Per vCPU (minimum 8 cores per VM for AHB)');
+  if (s.gRole === 'sql') add('Licensing', 'SQL Server licence', 'Per core: PAYG, AHB, or passive-replica rights', r.vm ? r.vm.n : 0, 'Active node only with Software Assurance failover rights');
+  return bom;
+}
+function buildAzIaas(r){
+  const s = state, bom = [], add = (cat, item, spec, qty, note='') => { if (qty > 0) bom.push({cat, item, spec, qty, note}); };
+  add('Compute', r.vm ? r.vm.name : 'No fit', r.vm ? `${r.vm.n} vCPU · ${r.vm.ram} GiB · accelerated networking` : '', s.vms, `${PROFILES[s.profile].label}`);
+  add('Storage', 'OS disk', `${r.disk.type === 'Standard SSD' ? 'Standard SSD E10' : 'Premium SSD P10'}, 128 GiB`, s.vms);
+  add('Storage', `${r.disk.type} data disk`, `${r.disk.tier} · ${n0(r.disk.iops)} IOPS · ${n0(r.disk.mb)} MB/s`, s.vms, `${n0(r.dataGiB)} GiB needed per VM incl. ${s.freeTarget}% free space`);
+  add('Networking', 'Virtual network + subnets', 'Hub-and-spoke or single VNet, NSGs per tier', 1);
+  add('Networking', 'Hybrid connectivity', 'ExpressRoute or site-to-site VPN gateway', 1, 'For on-prem AD, users and migration');
+  add('Services', 'Recovery Services vault', 'Azure Backup for VMs', 1);
+  add('Services', 'Azure Migrate project', 'Discovery, assessment and replication', 1, 'Validates this sizing against real performance data');
+  add('Licensing', 'Windows Server', s.ahb ? 'Azure Hybrid Benefit' : 'Pay-as-you-go in VM price', s.vms*(r.vm ? Math.max(8, r.vm.n) : 0), s.ahb ? 'Licensed cores, minimum 8 per VM' : 'Included in VM rate');
+  add('Commercial', 'Azure Reservations / savings plan', '1- or 3-year term for steady-state VMs', s.vms, 'Typically the largest saving for always-on VMs');
+  return bom;
+}
+
+/* ---------- Power, UPS, PDU & rack ---------- */
+const UPS_VENDORS = {
+  apc:{brand:'APC', family:'Smart-UPS On-Line SRT', bypass:'APC service bypass panel (SBP series) for SRT', list:[
+    {model:'APC Smart-UPS On-Line SRT3000RMXLI', short:'SRT3000RMXLI', va:3000, w:2700, u:2, inlet:'C20', supply:'16A', out:'8 × C13 + 2 × C19', ebp:'SRT96RMBP', ebpU:2},
+    {model:'APC Smart-UPS On-Line SRT5KRMXLI', short:'SRT5KRMXLI', va:5000, w:4500, u:3, inlet:'hardwire', supply:'32A', out:'6 × C13 + 4 × C19, output hardwire kit option', ebp:'SRT192RMBP', ebpU:3},
+    {model:'APC Smart-UPS On-Line SRT6KRMXLI', short:'SRT6KRMXLI', va:6000, w:6000, u:3, inlet:'hardwire', supply:'32A', out:'6 × C13 + 4 × C19 + hardwire output', ebp:'SRT192RMBP', ebpU:3},
+    {model:'APC Smart-UPS On-Line SRT10KRMXLI', short:'SRT10KRMXLI', va:10000, w:10000, u:6, inlet:'hardwire', supply:'63A', out:'6 × C13 + 4 × C19 + hardwire output', ebp:'SRT192RMBP2', ebpU:3}]},
+  eaton:{brand:'Eaton', family:'9PX online double-conversion', bypass:'Eaton HotSwap maintenance bypass (MBP) for 9PX', list:[
+    {model:'Eaton 9PX 3000i RT2U', short:'9PX 3000i', va:3000, w:3000, u:2, inlet:'C20', supply:'16A', out:'C13 + C19 outlet groups', ebp:'9PX EBM 72V RT2U', ebpU:2},
+    {model:'Eaton 9PX 6000i RT3U', short:'9PX 6000i', va:6000, w:6000, u:3, inlet:'hardwire', supply:'32A', out:'C13/C19 outlets + hardwired output', ebp:'9PX EBM 180V RT3U', ebpU:3},
+    {model:'Eaton 9PX 11000i RT6U', short:'9PX 11000i', va:11000, w:10000, u:6, inlet:'hardwire', supply:'63A', out:'Hardwired output (+ optional distribution)', ebp:'9PX EBM 240V RT3U', ebpU:3}]},
+  vertiv:{brand:'Vertiv', family:'Liebert GXT5 online', bypass:'Vertiv Liebert GXT5 POD (maintenance bypass / output distribution)', list:[
+    {model:'Vertiv Liebert GXT5-3000IRT2UXL', short:'GXT5 3 kVA', va:3000, w:3000, u:2, inlet:'C20', supply:'16A', out:'C13 + C19 outlets', ebp:'GXT5 72V EBC 2U', ebpU:2},
+    {model:'Vertiv Liebert GXT5-6000IRT5UXLE', short:'GXT5 6 kVA', va:6000, w:6000, u:5, inlet:'hardwire', supply:'32A', out:'Hardwired + optional POD outlets', ebp:'GXT5 240V EBC 3U', ebpU:3},
+    {model:'Vertiv Liebert GXT5-10KIRT5UXLE', short:'GXT5 10 kVA', va:10000, w:10000, u:5, inlet:'hardwire', supply:'63A', out:'Hardwired + optional POD outlets', ebp:'GXT5 240V EBC 3U', ebpU:3}]},
+  riello:{brand:'Riello', family:'Sentinel Dual online', bypass:'Riello external manual bypass switch', list:[
+    {model:'Riello Sentinel Dual SDH 3000', short:'SDH 3000', va:3000, w:2700, u:2, inlet:'C20', supply:'16A', out:'C13 + C19 outlets', ebp:'Riello SDH battery box', ebpU:2},
+    {model:'Riello Sentinel Dual SDU 6000', short:'SDU 6000', va:6000, w:6000, u:3, inlet:'hardwire', supply:'32A', out:'Terminal block + C13/C19', ebp:'Riello SDU battery box', ebpU:3},
+    {model:'Riello Sentinel Dual SDU 10000', short:'SDU 10000', va:10000, w:10000, u:6, inlet:'hardwire', supply:'63A', out:'Terminal block + 2 × C13 + 3 × C19', ebp:'Riello SDU battery box', ebpU:3}]}
+};
+UPS_VENDORS.apc.list.forEach(u => u.brand = 'APC'); UPS_VENDORS.eaton.list.forEach(u => u.brand = 'Eaton'); UPS_VENDORS.vertiv.list.forEach(u => u.brand = 'Vertiv'); UPS_VENDORS.riello.list.forEach(u => u.brand = 'Riello');
+const SUPPLY_RANK = {'13A':0, '16A':1, '32A':2, '63A':3, '3ph':4};
+const SUPPLY_TXT = {
+  '13A':'13A BS 1363 socket outlet',
+  '16A':'16A IEC 60309 blue commando socket (2P+E) on a dedicated 16A radial',
+  '32A':'32A IEC 60309 blue commando socket (2P+E) on a dedicated 32A radial',
+  '32Ahw':'Dedicated 32A single-phase radial, hardwired through a rotary isolator',
+  '63A':'Dedicated 63A single-phase supply (or 3-phase 400V), hardwired through a rotary isolator',
+  '3ph':'32A IEC 60309 red commando socket, 3-phase 400V (3P+N+E)'
+};
+const PDUS = {
+  metered:{
+    '16A':{model:'APC AP8858EU3', desc:'Metered, 0U (902 mm), 16A 230V, 18 × C13 + 2 × C19, IEC 60309 16A plug', c13:18, c19:2, kw:3.68},
+    '32A':{model:'APC AP8853', desc:'Metered, 0U, 32A 230V (7.4 kW), 36 × C13 + 6 × C19, IEC 60309 32A plug', c13:36, c19:6, kw:7.36},
+    '3ph':{model:'APC NetShelter metered 3-phase 0U PDU', desc:'Metered, 0U, 32A 400V 3-phase (22 kW), C13 + C19 outlets, IEC 60309 32A 5-pin plug', c13:30, c19:6, kw:22}},
+  switched:{
+    '16A':{model:'APC APDU9959EU3', desc:'Rack PDU 9000 Switched, 0U, 16A 230V, 21 × C13 + 3 × C19, IEC 60309 16A plug', c13:21, c19:3, kw:3.68},
+    '32A':{model:'APC Rack PDU 9000 Switched, 32A', desc:'Switched, 0U, 32A 230V (7.4 kW), C13 + C19 outlets, IEC 60309 32A plug', c13:36, c19:6, kw:7.36},
+    '3ph':{model:'APC Rack PDU 9000 Switched, 3-phase', desc:'Switched, 0U, 32A 400V 3-phase (22 kW), C13 + C19 outlets', c13:30, c19:6, kw:22}},
+  ups:{model:'APC AP7552', desc:'Basic, 0U, 16A 230V, IEC C20 inlet fed from a UPS C19 outlet, 20 × C13 + 4 × C19', c13:20, c19:4, kw:3.68}
+};
+function powerRack(b, add){
+  const s = state, N = b.N, sw = b.sw, existing = b.existing, notes = b.notes;
+  const DER = 0.8; // continuous-load derating for circuits, PDUs and UPS
+  const torW = existing ? 0 : (/half-width/.test(sw.desc) ? 120 : sw.p100 >= 32 ? 450 : 350);
+  const oobW = 40, otherW = s.otherCount*s.otherW;
+  const itW = N*b.nodeW + 2*torW + oobW + otherW;
+  const designW = itW*(1 + s.powerGrowth/100);
+  const nodeC19 = b.psu >= 1800;
+  // outlets needed on EACH feed (one PSU of every dual-fed device per feed)
+  const need13 = (nodeC19 ? 0 : N) + (existing ? 0 : 2) + s.otherCount + 1; // +1 = rack ATS input (C14 inlet) for the single-PSU OOB switch
+  const need19 = (nodeC19 ? N : 0);
+  const P = {itW, designW, need13, need19, nodeC19, torW, feeds:[], ups:null, upsQty:0, ebpQty:0, supplies:[], notes:[]};
+
+  // ---- UPS ----
+  const rackUps = s.upsMode === '2n' || s.upsMode === 'n';
+  const avail = s.supply === 'auto' ? '3ph' : s.supply;
+  let ups = null;
+  if (rackUps){
+    const okSupply = u => SUPPLY_RANK[u.supply] <= SUPPLY_RANK[avail] || (avail === '13A' && u.inlet === 'C20' && designW <= 2000) || (avail === '3ph' && u.supply === '63A');
+    const UV = UPS_VENDORS[s.upsVendor] || UPS_VENDORS.apc, UPSES = UV.list;
+    ups = UPSES.find(u => u.w*DER >= designW && okSupply(u));
+    if (!ups){
+      P.notes.push({lvl:'bad', t: designW > UPSES[UPSES.length-1].w*DER
+        ? `Design load of ${n0(designW)} W is beyond a single-phase ${UV.brand} rack UPS at 80% loading. Use a 3-phase room UPS (e.g. APC Galaxy VS, Eaton 93PM, Vertiv Liebert APM, Riello Multi Sentry, Kohler PowerWAVE) and set the arrangement to Building / room UPS.`
+        : `No ${UV.brand} ${UV.family} model runs ${n0(designW)} W from a ${avail} supply. A larger supply is needed.`});
+    } else {
+      P.ups = ups; P.upsQty = s.upsMode === '2n' ? 2 : 1;
+      const packs = {5:0, 10:1, 15:2, 30:4}[s.runtime] ?? 1;
+      P.packsPer = packs; P.ebpQty = packs*P.upsQty;
+      P.upsLoad = designW/ups.w;
+      const supKey = ups.inlet === 'C20' ? (avail === '13A' ? '13A' : '16A') : ups.supply === '32A' ? '32Ahw' : '63A';
+      for (let i=0;i<P.upsQty;i++) P.supplies.push({feed: i === 0 ? 'A' : 'B', what:`${ups.short} input`, txt:SUPPLY_TXT[supKey], key:supKey});
+    }
+  }
+  if (P.ups){
+    const MG = UPS_MGMT[s.upsVendor] || UPS_MGMT.apc;
+    P.notes.push({lvl: MG.verify ? 'warn' : 'info', t:`UPS management: ${MG.card} on each UPS; ${MG.sw} on each node. ${MG.caveat}.`});
+    if (P.upsQty === 2) P.notes.push({lvl:'info', t:`2N: ${MG.redundancy}. Otherwise losing one feed alone would shut the cluster down.`});
+  }
+  if (s.upsMode === 'central') P.notes.push({lvl:'warn', t:`Building UPS: it must expose a network management interface (SNMP/web card or BMS integration) and send a shutdown signal the nodes can act on. Without that, the cluster crashes when the room UPS runs flat.`});
+  if (s.upsMode === 'none') P.notes.push({lvl:'warn', t:`No UPS: a supply blip reboots every node at once and S2D has to resync. At minimum use a building UPS or a rack UPS on one feed.`});
+
+  // ---- Rack layout (heaviest at the bottom; split evenly across racks when one is not enough) ----
+  const KG = it => ({server: it.u === 1 ? 20 : 30, ups: it.u <= 2 ? 30 : it.u <= 3 ? 55 : it.u <= 5 ? 80 : 110, batt: it.u <= 2 ? 40 : 91, net:10, net2:4, pass:3, pass2:6, other:12})[it.kind] || 5;
+  const upsGroups = [];
+  if (P.ups) for (let i=0;i<P.upsQty;i++){
+    const g = [{label:`UPS ${i===0?'A':'B'} · ${P.ups.short}`, u:P.ups.u, kind:'ups'}];
+    for (let k=0;k<P.packsPer;k++) g.push({label:`Battery ${i===0?'A':'B'}${k+1} · ${P.ups.ebp}`, u:P.ups.ebpU, kind:'batt'});
+    upsGroups.push(g);
+  }
+  const nodeItems = Array.from({length:N}, (_,i) => ({label:`${s.cluster}-N${i+1} · ${b.m.name}`, u:b.m.u, kind:'server'}));
+  const otherItems = Array.from({length:s.otherCount}, (_,i) => ({label:`Other device ${i+1}`, u:1, kind:'other'}));
+  const halfPair = /half-width/.test(sw.desc);
+  const topFor = (idx, k) => {
+    const t = [{label:'Copper patch panel · OOB + uplinks', u:1, kind:'pass'}];
+    if (s.uplinkDist === 'remote' && idx < 2) t.push({label:'Fibre patch panel · uplinks', u:1, kind:'pass'});
+    t.push({label:'Horizontal cable manager', u:1, kind:'pass'});
+    if (!existing){
+      if (k === 1 || halfPair){ if (idx === 0){ if (halfPair) t.push({label:`ToR A + ToR B · ${sw.model} (half-width pair)`, u:1, kind:'net'}); else { t.push({label:`ToR A · ${sw.model}`, u:1, kind:'net'}); t.push({label:`ToR B · ${sw.model}`, u:1, kind:'net'}); } t.push({label:'Horizontal cable manager', u:1, kind:'pass'}); } }
+      else if (idx < 2){ t.push({label:`ToR ${idx === 0 ? 'A' : 'B'} · ${sw.model}`, u:1, kind:'net'}); t.push({label:'Horizontal cable manager', u:1, kind:'pass'}); }
+    }
+    if (idx === 0){ t.push({label:'OOB switch', u:1, kind:'net2'}); t.push({label:'Rack ATS · AP4421A', u:1, kind:'pass2'}); }
+    return t;
+  };
+  const sumU = a => a.reduce((x,i)=>x+i.u,0), sumKg = a => a.reduce((x,i)=>x+KG(i),0);
+  const noRack = s.rackSize === 'none';
+  const sizes = s.rackSize === 'auto' ? [24, 42, 45, 48] : noRack ? [999] : [+s.rackSize], maxSize = sizes[sizes.length-1];
+  let racks = null;
+  for (let k = 1; k <= 8 && !racks; k++){
+    const rs = Array.from({length:k}, (_,i) => ({bottom:[], top:topFor(i, k), idx:i}));
+    upsGroups.forEach((g,i) => rs[i % k].bottom.push(...g));                    // one UPS per rack, at U1
+    const weightOf = r => sumKg(r.bottom) + sumKg(r.top);
+    [...nodeItems, ...otherItems].forEach(it => {                                  // fill the lightest rack next
+      const tgt = rs.reduce((a, r) => (weightOf(r) < weightOf(a) - 0.01 || (Math.abs(weightOf(r) - weightOf(a)) < 0.01 && sumU(r.bottom) < sumU(a.bottom))) ? r : a, rs[0]);
+      tgt.bottom.push(it);
+    });
+    rs.forEach(r => { r.bottom.sort((a,b2) => ({ups:0, batt:0, server:2, other:3}[a.kind] ?? 4) - ({ups:0, batt:0, server:2, other:3}[b2.kind] ?? 4)); r.used = sumU(r.bottom) + sumU(r.top); r.want = r.used + Math.ceil(r.used*s.rackReserve/100); r.kg = weightOf(r); });
+    if (rs.every(r => r.want <= maxSize) || k === 8){
+      const size = noRack ? Math.max(...rs.map(r => r.used)) : (sizes.find(z => rs.every(r => z >= r.want)) || maxSize);
+      rs.forEach(r => { r.size = size; r.existing = noRack; });
+      racks = rs;
+    }
+  }
+  racks.forEach(r => { r.over = r.used > r.size; r.free = r.size - r.used; });
+  if (racks.length > 1){
+    P.notes.push({lvl:'info', t:`Equipment is split across ${racks.length} racks of ${racks[0].size}U, balanced by weight (${racks.map(r => '~' + n0(r.kg) + ' kg').join(' / ')}, estimated). Each rack has its own UPS at the bottom${P.ups ? '' : ' position reserved'} and its share of the nodes, so no rack is top-heavy.`});
+    if (!existing && !halfPair) P.notes.push({lvl:'info', t:`ToR A sits in rack 1 and ToR B in rack 2. Nodes cable to both, so cross-rack links need 5 m DACs or AOCs, and the ${b.V.peer} runs between the racks.`});
+    if (b.P.os === 'al') P.notes.push({lvl:'warn', t:`Azure Local expects all machines of an instance in the same rack on the same ToR pair. Bolt the racks together as one row and keep the ToR pair shared, or reduce the node count per instance.`});
+  }
+  if (racks.some(r => r.over)) P.notes.push({lvl:'bad', t:`Even split across ${racks.length} racks, the equipment overruns ${racks[0].size}U. Choose a taller rack or fewer, larger nodes.`});
+  else if (racks.some(r => r.want > r.size)) P.notes.push({lvl:'warn', t:`Racks fit, but with less than the ${s.rackReserve}% spare U you asked for.`});
+  const nR = racks.length;
+
+  // ---- PDUs per feed (sized per rack: each rack's PDU A or B must carry that rack alone) ----
+  const rackLoad = designW/nR;
+  const pt = PDUS[s.pduType];
+  const mainsPdu = () => {
+    const fit = ['16A','32A','3ph'].find(k => pt[k].kw*1000*DER >= rackLoad && SUPPLY_RANK[k] <= SUPPLY_RANK[avail === '13A' ? '16A' : avail]);
+    if (fit) return {pdus:[pt[fit]], plug:fit};
+    const k = avail === '13A' ? '16A' : avail === '3ph' ? '3ph' : avail, n = Math.ceil(rackLoad/(pt[k].kw*1000*DER));
+    return {pdus:Array(n).fill(pt[k]), plug:k, split:true};
+  };
+  const feedsUps = s.upsMode === '2n' ? ['A','B'] : s.upsMode === 'n' ? ['A'] : [];
+  ['A','B'].forEach(f => {
+    let set;
+    if (feedsUps.includes(f) && P.ups){
+      if (rackLoad <= PDUS.ups.kw*1000*DER) set = {pdus:[PDUS.ups], src:`${P.ups.short} C19 output`, plug:'C20'};
+      else if (P.ups.inlet === 'hardwire'){
+        set = {pdus:[pt['32A']], src:`${P.ups.short} hardwired output → 32A IEC 60309 socket`, plug:'32A'};
+        if (rackLoad > pt['32A'].kw*1000*DER) set.pdus.push(PDUS.ups);
+      } else set = {pdus:[PDUS.ups], src:`${P.ups.short} C19 output`, plug:'C20'};
+    } else {
+      const m = mainsPdu();
+      set = {pdus:m.pdus, src: s.upsMode === 'central' ? 'Building UPS-backed circuit' : 'Mains circuit', plug:m.plug, split:m.split};
+      for (let r=0;r<nR;r++) m.pdus.forEach(() => P.supplies.push({feed:f, what:`PDU ${f} input`, txt:SUPPLY_TXT[m.plug], key:m.plug}));
+    }
+    // outlet capacity, add PDUs if short
+    let c13 = set.pdus.reduce((a,p)=>a+p.c13,0), c19 = set.pdus.reduce((a,p)=>a+p.c19,0);
+    while (c13 < need13*1.2 || c19 < need19){
+      const extra = set.plug === 'C20' ? PDUS.ups : pt[set.plug] || pt['16A'];
+      set.pdus.push(extra); c13 += extra.c13; c19 += extra.c19;
+      if (!feedsUps.includes(f) || !P.ups) for (let r=0;r<nR;r++) P.supplies.push({feed:f, what:`PDU ${f} input (extra outlets)`, txt:SUPPLY_TXT[set.plug] || SUPPLY_TXT['16A'], key:set.plug});
+      if (set.pdus.length > 4) break;
+    }
+    set.c13 = c13; set.c19 = c19; set.feed = f;
+    P.feeds.push(set);
+  });
+  if (P.feeds.some(f => f.split)) P.notes.push({lvl:'warn', t:`Load per feed exceeds one PDU on the available supply, so each feed uses ${P.feeds[0].pdus.length} PDUs on separate circuits. Balance nodes across them.`});
+  if (s.supply === '13A' && rackLoad > 2390) P.notes.push({lvl:'bad', t:`13A sockets carry about 2.4 kW continuously at 80% loading. This rack needs ${n0(rackLoad)} W per feed, so commando supplies are required.`});
+
+  // ---- BOM ----
+  if (P.ups){
+    add('Power & rack', P.ups.model, `${P.ups.va} VA / ${P.ups.w} W, ${P.ups.u}U, input ${P.ups.inlet === 'C20' ? 'IEC C20' : 'hardwired'}, outputs ${P.ups.out}, network management card`, P.upsQty, `${(P.upsLoad*100).toFixed(0)}% load if one feed carries everything`);
+    if (P.ebpQty) add('Power & rack', `${P.ups.brand} ${P.ups.ebp.replace(/^(APC|Eaton|Vertiv|Riello) /,'')} external battery pack`, `${P.ups.ebpU}U rack battery pack`, P.ebpQty, `${P.packsPer} per UPS for ~${s.runtime} min target; confirm with the manufacturer's runtime charts`);
+    add('Power & rack', (UPS_VENDORS[s.upsVendor] || UPS_VENDORS.apc).bypass, 'Lets the UPS be swapped without dropping the load', P.upsQty, 'Recommended for hardwired models');
+    const MG = UPS_MGMT[s.upsVendor] || UPS_MGMT.apc;
+    add('Power & rack', MG.card, 'Web/HTTPS, SNMPv3, email alerts and network shutdown signalling', P.upsQty, MG.cardNote);
+    add('Power & rack', MG.sw, 'Shutdown agent on every node, configured for both UPS', N, MG.swNote);
+    add('Power & rack', 'S2D-UPS-Shutdown.ps1 (generated below)', 'Cluster-aware shutdown called by the UPS agent on each node', N, 'Stops VMs, Stop-Cluster, then shuts nodes down in order');
+    add('Cabling & optics', 'Cat6 patch lead', 'UPS network management card → OOB switch', P.upsQty, 'Management VLAN / OOB network');
+    P.mgmt = MG;
+    if (P.ups.inlet === 'hardwire' && designW > PDUS.ups.kw*1000*DER) add('Power & rack', `${P.ups.brand} output hardwire/terminal connection + 32A IEC 60309 socket box`, 'Feeds a 32A PDU from the UPS hardwire output', P.upsQty, 'Installed by an electrician');
+  }
+  const pduCount = {};
+  P.feeds.forEach(f => f.pdus.forEach(p => { pduCount[p.model] = pduCount[p.model] || {p, n:0}; pduCount[p.model].n += nR; }));
+  Object.values(pduCount).forEach(({p,n}) => add('Power & rack', p.model + ' rack PDU', p.desc, n, nR > 1 ? `Feed A and feed B in each of the ${nR} racks` : 'Rear 0U, feed A one side, feed B the other'));
+  if (nR > 1 && P.ups) P.notes.push({lvl:'info', t:`Each UPS feeds its PDU in every rack (UPS A → all A PDUs, UPS B → all B PDUs) through an output distribution board or one C19 per rack, so losing either UPS still leaves every node on one feed.`});
+  add('Power & rack', 'APC Rack ATS AP4421A', '1U, 230V 10A, dual C14 inlets, 12 × C13 outlets', 1, 'Gives the single-PSU OOB switch both feeds');
+  add('Power & rack', 'APC AP9335TH temperature + humidity sensor', 'Plugs into the metered PDU sensor port', 2*nR, 'Front-top (inlet) and rear-top (exhaust)');
+  const c13Leads = 2*need13, c19Leads = 2*(nodeC19 ? N : 0);
+  add('Cabling & optics', 'Power lead C13–C14', '1–2 m, colour-coded per feed', c13Leads + 2, 'One per PSU per feed + ATS outputs');
+  if (c19Leads) add('Cabling & optics', 'Power lead C19–C20', '1–2 m, colour-coded per feed', c19Leads, `Node PSUs ${b.psu} W`);
+  add('Cabling & optics', 'Power lead C13–C14', '1 m', 2, 'ATS inputs from PDU A and PDU B');
+  const sup = {};
+  P.supplies.forEach(x => { sup[x.txt] = (sup[x.txt]||0) + 1; });
+  Object.entries(sup).forEach(([t,n]) => add('Building electrical', t, 'Separate distribution boards for feed A and feed B where possible', n, 'Electrician; high protective-conductor current (BS 7671 543.7)'));
+
+  const cables = N*(2 + b.net.ports + 1 + 2);
+  P.rackW = cables > 30 ? 750 : 600;
+  if (noRack) P.notes.push({lvl:'info', t:`No rack in the BOM. The existing rack needs ${racks[0].used}U free${s.rackReserve ? ` (${racks[0].used + Math.ceil(racks[0].used*s.rackReserve/100)}U with your ${s.rackReserve}% growth reserve)` : ''}, ideally contiguous with the UPS at the bottom, ≥1070 mm depth (1200 mm preferred) and room for two 0U PDUs at the rear. Check its floor and rated static load.`});
+  if (!noRack) racks.forEach(r => add('Power & rack', `APC NetShelter SX ${r.size}U rack (rack ${r.idx+1})`, `${P.rackW} mm wide × 1200 mm deep, perforated doors, side panels, castors and levelling feet`, 1, `${r.used}U used, ${Math.max(0,r.free)}U spare, ~${n0(r.kg)} kg loaded (estimate)`));
+  const blanks = racks.reduce((a,r)=>a+Math.max(0,r.free),0);
+  if (!noRack){ add('Power & rack', 'Tool-less 1U blanking panels', 'Fill every unused U front and rear to stop hot-air recirculation', blanks, '');
+  add('Power & rack', 'Air-dam / roof brush strip kit', 'Seals cable entry and side gaps', racks.length, ''); }
+  if (!noRack && racks.length > 1) add('Power & rack', 'Rack baying kit', 'Bolts adjacent racks into one stable row', racks.length - 1, 'Fit before loading');
+  if (P.ups) P.notes.push({lvl:'info', t:`Battery packs are the heaviest items (an APC SRT192 pack is about 91 kg). UPS sits at U1 with its batteries directly above, installed before anything else; check the floor loading.`});
+  P.racks = racks;
+  P.btu = designW*3.412;
+  b.power = P; b.rackU = racks.reduce((a,r)=>a+r.used,0);
+  P.notes.forEach(n => notes.push(n));
+}
+function renderPower(b){
+  const P = b.power, s = state;
+  const feedCard = f => {
+    const models = {};
+    f.pdus.forEach(p => models[p.model] = (models[p.model]||0) + 1);
+    const list = Object.entries(models).map(([m,n]) => `${n} × ${m}`).join(' + ') + (P.racks.length > 1 ? ` in each of ${P.racks.length} racks` : '');
+    const used13 = P.need13, used19 = P.need19;
+    return `<div class="netcard"><h3><span class="swatch" style="display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--feed${f.feed});margin-right:6px"></span>Feed ${f.feed} · PDU</h3>
+      <p>${esc(list)}</p><p class="m">Source: ${esc(f.src)}</p>
+      <p class="m">Outlets used: ${used13} of ${f.c13} C13 · ${used19} of ${f.c19} C19 (${f.c13 - used13} C13 spare)</p>
+      <p class="m">Per rack: normal ~${n0(P.designW/P.racks.length/2)} W · failover ${n0(P.designW/P.racks.length)} W on this feed${P.racks.length > 1 ? ` · one per rack (${P.racks.length})` : ''}</p></div>`;
+  };
+  const sup = {};
+  P.supplies.forEach(x => { const k = `${x.feed}|${x.txt}`; sup[k] = (sup[k]||0) + 1; });
+  const supList = Object.entries(sup).map(([k,n]) => { const [fd, t] = k.split('|'); return `<li><b>Feed ${fd}:</b> ${n} × ${esc(t)}</li>`; }).join('');
+  const upsCard = P.ups
+    ? `<div class="netcard"><h3>UPS · ${P.upsQty} × ${esc(P.ups.short)}</h3><p>${s.upsMode === '2n' ? 'One UPS per feed (2N). Either UPS carries the full rack if the other feed fails.' : 'UPS on feed A only. Feed B is raw mains, so a mains failure leaves the nodes on a single PSU.'}</p>
+       <p class="m">${P.ups.va} VA / ${P.ups.w} W · ${(P.upsLoad*100).toFixed(0)}% at full design load · ${P.packsPer} × ${P.ups.ebp} each · target ${s.runtime} min</p>
+       <p class="m">Input ${P.ups.inlet === 'C20' ? 'IEC C20 inlet' : 'hardwired'} · outputs ${esc(P.ups.out)}</p></div>`
+    : `<div class="netcard"><h3>UPS</h3><p>${s.upsMode === 'central' ? 'Both feeds come from building or room UPS-backed circuits. No UPS in the rack.' : s.upsMode === 'none' ? 'No UPS protection.' : 'No suitable rack UPS for this load.'}</p></div>`;
+  $('powerCards').innerHTML = `
+    <div class="netcard"><h3>Load</h3><p>${n0(P.itW)} W IT load → <b>${n0(P.designW)} W</b> design (+${s.powerGrowth}%)</p>
+      <p class="m">${n2(P.designW/900, 1)} kVA at 0.9 PF · ${n0(P.btu)} BTU/h to remove · nodes ${n0(b.nodeW)} W each, ToR ${n0(P.torW)} W each</p>
+      <p class="m">Every circuit, PDU and UPS sized to carry the whole rack at ≤80% so either feed can fail</p></div>
+    ${upsCard}
+    ${P.feeds.map(feedCard).join('')}
+    <div class="netcard"><h3>Building supplies required</h3><ul style="margin:0;padding-left:18px;font-size:13px;display:flex;flex-direction:column;gap:4px">${supList || '<li>Existing supplies</li>'}</ul>
+      <p class="m">Feeds A and B from separate distribution boards (ideally separate supplies). High earth-leakage equipment: avoid sharing 30 mA RCDs; follow BS 7671 543.7.</p></div>`;
+  $('powerScope').textContent = `${n0(P.designW)} W design · ${P.racks[0].existing ? P.racks[0].used + 'U in an existing rack' : P.racks.length + ' rack' + (P.racks.length > 1 ? 's' : '')}`;
+  $('rackDiag').innerHTML = rackSvg(b);
+  $('rackBP').innerHTML = [
+    'Heaviest at the bottom: UPS and battery packs from U1, then servers. Keeps the centre of gravity low and makes the rack safe to load.',
+    'Install in this order: UPS/batteries, servers bottom-up, then network at the top. Remove equipment top-down.',
+    'Patch panels and ToR switches at the top, where cables enter from the overhead tray. All node DACs stay under 3 m.',
+    'Mount ToR switches ports-to-rear (same side as server NICs) with power-to-port airflow, so every device takes air from the cold aisle at the front.',
+    'Keep spare U next to the servers for added nodes, and fill every empty U with blanking panels, front and rear.',
+    'PDU A on the rear left, PDU B on the rear right. Colour-code leads per feed and plug PSU 1 to A, PSU 2 to B on every device.',
+    'Keep power down one side and data down the other where possible. Dress cables to the side to leave the rear exhaust clear.',
+    'Fit sensors at the top front (inlet) and top rear (exhaust). Aim for 18–27 °C inlet (ASHRAE recommended range).',
+    `Use a ${P.rackW} mm wide × 1200 mm deep rack: deep servers, rear PDUs and cable-management arms need the depth${P.rackW === 750 ? ', and the extra width gives vertical cable channels for the high cable count' : ''}.`,
+    'Bolt racks together in a row and fit stabiliser feet before sliding out a heavy server.'
+  ].map(t => `<li>${t}</li>`).join('');
+  const MG = P.mgmt;
+  const hasUps = !!P.ups;
+  $('shutScript').hidden = s.upsMode === 'none';
+  lastShut = s.upsMode === 'none' ? '' : upsShutdownScript(b);
+  $('shutCode').textContent = lastShut;
+  $('shutCards').innerHTML = (hasUps ? `
+    <div class="netcard"><h3>UPS management interface</h3><p>${esc(MG.card)} on each UPS, cabled to the OOB switch.</p><p class="m">${esc(MG.cardNote)} · HTTPS + SNMPv3, change default credentials, NTP and email/syslog alerts</p></div>
+    <div class="netcard"><h3>Shutdown agent${MG.verify ? ' · verify' : ''}</h3><p>${esc(MG.sw)} on every node.</p><p class="m">${esc(MG.swNote)}</p><p class="m">${esc(MG.redundancy)}</p></div>` : `
+    <div class="netcard"><h3>Shutdown signal</h3><p>${s.upsMode === 'central' ? 'The building UPS must signal the nodes over the network (its SNMP/web card or BMS) through an agent on every node.' : 'No UPS: nothing can trigger a clean shutdown.'}</p></div>`) + `
+    <div class="netcard"><h3>Shutdown sequence</h3><ol class="bp">
+      <li>UPS on battery: agent waits for the runtime threshold (and, in 2N, for both UPS).</li>
+      <li>Agent runs <b>S2D-UPS-Shutdown.ps1</b> on every node; the first node up is coordinator.</li>
+      <li>Coordinator stops (or saves) every clustered VM in parallel, then turns off stragglers.</li>
+      <li><b>Stop-Cluster</b> takes CSVs and the S2D pool offline cleanly: no resync storm on restart.</li>
+      <li>Other nodes shut down, coordinator last; the UPS turns its outputs off after a delay.</li></ol></div>
+    <div class="netcard"><h3>Power return</h3><ol class="bp">
+      <li>UPS restores output once batteries reach the restart charge you set (e.g. 15–25%).</li>
+      <li>BIOS / ${b.lic.bmc.ctl} AC recovery set to <b>On</b> (or last state) with a staggered delay per node.</li>
+      <li>Cluster service starts on its own; CSVs come online once quorum forms.</li>
+      <li>VMs start by cluster priority; then run <b>S2D-03-Test.ps1</b> to confirm health.</li>
+      <li>Test the whole chain at commissioning and yearly, using <code>-Mode Test</code> first.</li></ol></div>`;
+}
+function rackSvg(b){
+  const P = b.power, UH = 15, RW = 380, PADL = 34, PDUW = 14, GAP = 70;
+  const maxSize = Math.max(...P.racks.map(r => Math.max(r.size, r.used)));
+  const H = maxSize*UH + 60, W = P.racks.length*(RW + PADL + PDUW*2 + 20) + (P.racks.length-1)*GAP + 20;
+  const fillFor = {server:'var(--dev-server)', ups:'var(--dev-ups)', batt:'var(--dev-batt)', net:'var(--dev-net)', net2:'var(--muted)', pass:'var(--dev-pass)', pass2:'var(--dev-pass)', other:'var(--accent)'};
+  const inkFor = k => (k === 'pass' || k === 'pass2') ? 'var(--ink)' : 'var(--dev-ink)';
+  let o = `<defs><pattern id="rkBlank" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="1.2" height="6" class="hatch"/></pattern></defs>`;
+  P.racks.forEach((r, ri) => {
+    const size = Math.max(r.size, r.used);
+    const x0 = 10 + ri*(RW + PADL + PDUW*2 + 20 + GAP) + PADL + PDUW + 6, y0 = 46, hh = size*UH;
+    o += r.existing ? `<text x="${x0}" y="20" class="r-h">Existing rack · ${r.used}U required · ~${n0(r.kg)} kg</text>` : `<text x="${x0}" y="20" class="r-h">Rack ${r.idx+1} · ${r.size}U NetShelter SX · ~${n0(r.kg)} kg</text>`;
+    o += r.existing ? `<text x="${x0}" y="35" class="r-m">front view · stack as installed · ${r.used + Math.ceil(r.used*state.rackReserve/100)}U with ${state.rackReserve}% growth reserve</text>` : `<text x="${x0}" y="35" class="r-m">${P.rackW} × 1200 mm · front view · ${r.used}U used, ${Math.max(0, r.size - r.used)}U spare</text>`;
+    o += `<rect x="${x0}" y="${y0}" width="${RW}" height="${hh}" class="r-frame" rx="2"/>`;
+    if (r.size < size) o += `<rect x="${x0}" y="${y0}" width="${RW}" height="${(size - r.size)*UH}" style="fill:var(--bad-bg);stroke:var(--bad)"/>`;
+    for (let u=1; u<=size; u++){ const y = y0 + hh - u*UH; o += `<text x="${x0-6}" y="${y + UH - 4}" text-anchor="end" class="r-u">${u}</text>`; }
+    // PDUs (rear, shown either side)
+    [['A', x0 - PDUW - 6], ['B', x0 + RW + 6]].forEach(([f, px]) => {
+      const n = (P.feeds.find(x => x.feed === f) || {pdus:[]}).pdus.length;
+      if (!n) return;
+      const seg = hh/n;
+      for (let i=0;i<n;i++){
+        o += `<rect x="${px}" y="${y0 + i*seg + 2}" width="${PDUW}" height="${seg - 4}" rx="3" class="r-pdu" style="fill:var(--feed${f})"/>`;
+        o += `<text x="${px + PDUW/2}" y="${y0 + i*seg + seg/2}" transform="rotate(-90 ${px + PDUW/2} ${y0 + i*seg + seg/2})" text-anchor="middle" dy="4" class="r-s" style="fill:var(--dev-ink)">PDU ${f}${n > 1 ? i+1 : ''} · rear 0U</text>`;
+      }
+    });
+    const place = (it, uStart) => {
+      const y = y0 + hh - (uStart + it.u - 1)*UH;
+      o += `<rect x="${x0+3}" y="${y+1}" width="${RW-6}" height="${it.u*UH - 2}" rx="2" style="fill:${fillFor[it.kind]}"/>`;
+      const ty = y + (it.u*UH)/2 + 4;
+      const maxc = Math.floor((RW - 110)/6.2), lab = it.label.length > maxc ? it.label.slice(0, maxc-1) + '…' : it.label;
+      o += `<text x="${x0+10}" y="${ty}" class="r-t" style="fill:${inkFor(it.kind)}">${esc(lab)}</text>`;
+      o += `<text x="${x0+RW-10}" y="${ty}" text-anchor="end" class="r-s" style="fill:${inkFor(it.kind)};opacity:.8">${it.u}U · U${uStart}${it.u > 1 ? '–' + (uStart + it.u - 1) : ''}</text>`;
+    };
+    let u = 1;
+    r.bottom.forEach(it => { place(it, u); u += it.u; });
+    const bottomTop = u - 1;
+    let ut = size - r.top.reduce((a,i)=>a+i.u,0) + 1;
+    const topStart = ut;
+    [...r.top].reverse().forEach(it => { place(it, ut); ut += it.u; });
+    const freeU = topStart - bottomTop - 1;
+    if (freeU > 0){
+      const y = y0 + hh - (topStart - 1)*UH;
+      o += `<rect x="${x0+3}" y="${y+1}" width="${RW-6}" height="${freeU*UH - 2}" class="r-blank" rx="2"/>`;
+      if (freeU >= 2) o += `<text x="${x0 + RW/2}" y="${y + freeU*UH/2 + 4}" text-anchor="middle" class="r-t" style="fill:var(--muted)">${freeU}U spare · blanking panels · growth space</text>`;
+    }
+  });
+  const legend = [['server','Server node'],['ups','UPS'],['batt','Battery pack'],['net','ToR switch'],['net2','OOB switch'],['pass','Patch / cable mgmt / ATS']];
+  const lg = legend.map(([k,l]) => `<span><span class="swatch" style="display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;background:${fillFor[k]}"></span>${l}</span>`).join('')
+    + `<span><span class="swatch" style="display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;background:var(--feedA)"></span>Feed A PDU</span><span><span class="swatch" style="display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;background:var(--feedB)"></span>Feed B PDU</span>`;
+  const Wf = W;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${Wf}" height="${H}" viewBox="0 0 ${Wf} ${H}" role="img" aria-label="Rack elevation">${o}</svg><div style="display:flex;flex-wrap:wrap;gap:4px 14px;justify-content:center;margin-top:10px;font-size:12px;color:var(--muted)">${lg}</div>`;
+}
+
+/* ---------- ToR switch baseline configuration ---------- */
+const PORTMAP = {
+  'Aruba CX 8360-16Y2C':   {v:'aruba',  n25:16, n100:2,  p25:n => `1/1/${n}`,        p100:n => `1/1/${16+n}`},
+  'Aruba CX 8325-48Y8C':   {v:'aruba',  n25:48, n100:8,  p25:n => `1/1/${n}`,        p100:n => `1/1/${48+n}`},
+  'Aruba CX 8325-32C':     {v:'aruba',  n25:0,  n100:32, p100:n => `1/1/${n}`,       brk:(n,l) => `1/1/${n}:${l}`},
+  'Dell S5212F-ON':        {v:'dell',   n25:12, n100:3,  p25:n => `ethernet1/1/${n}`, p100:n => `ethernet1/1/${12+n}`},
+  'Dell S5248F-ON':        {v:'dell',   n25:48, n100:6,  p25:n => `ethernet1/1/${n}`, p100:n => `ethernet1/1/${48+n}`},
+  'Dell S5232F-ON':        {v:'dell',   n25:0,  n100:32, p100:n => `ethernet1/1/${n}`, brk:(n,l) => `ethernet1/1/${n}:${l}`},
+  'Cisco Nexus 93180YC-FX3':{v:'cisco', n25:48, n100:6,  p25:n => `Ethernet1/${n}`,   p100:n => `Ethernet1/${48+n}`},
+  'Cisco Nexus 9336C-FX2': {v:'cisco',  n25:0,  n100:36, p100:n => `Ethernet1/${n}`,  brk:(n,l) => `Ethernet1/${n}/${l}`},
+  'NVIDIA SN2010':         {v:'nvidia', n25:18, n100:4,  p25:n => `swp${n}`,          p100:n => `swp${18+n}`},
+  'NVIDIA SN3420':         {v:'nvidia', n25:48, n100:12, p25:n => `swp${n}`,          p100:n => `swp${48+n}`},
+  'NVIDIA SN3700C':        {v:'nvidia', n25:0,  n100:32, p100:n => `swp${n}`,         brk:(n,l) => `swp${n}s${l-1}`}
+};
+function allocPorts(b){
+  const s = state, sw = b.sw, pm = PORTMAP[sw.model], N = b.N, switched = b.net.topo === 'switched';
+  if (!pm) return null;
+  const n100 = Array.from({length:pm.n100}, (_,i) => pm.p100(i+1));
+  const breakoutParents = [];
+  let lanes = [];
+  if (pm.n25) lanes = Array.from({length:pm.n25}, (_,i) => pm.p25(i+1));
+  const need25 = N + (switched && b.net.speed === 25 ? N : 0) + (s.uplinkSpeed !== 100 ? s.uplinks : 0) + (pm.v === 'aruba' ? 1 : 0);
+  if (!pm.n25){ let k = 1; while (lanes.length < need25){ breakoutParents.push(n100.shift()); for (let l=1;l<=4;l++) lanes.push(pm.brk(k,l)); k++; } }
+  const take = (pool, n) => pool.splice(0, n);
+  const a = {pm, breakoutParents};
+  a.mgmt = take(lanes, N);
+  a.stor = switched ? (b.net.speed === 25 ? take(lanes, N) : take(n100, N)) : [];
+  a.upl = s.uplinkSpeed === 100 ? take(n100, s.uplinks) : take(lanes, s.uplinks);
+  a.isl = n100.splice(-2, 2);
+  a.ka = pm.v === 'aruba' ? lanes.pop() : null;
+  return a;
+}
+const vlist = str => String(str).split(/[,\s]+/).map(x => parseInt(x,10)).filter(x => x > 0 && x < 4095);
+function torConfig(b, side){
+  const s = state, A = side === 'A', a = allocPorts(b);
+  if (!a) return '! No port map for this switch model.';
+  const host = `${s.cluster}-TOR-${side}`, peer = A ? s.oobB : s.oobA, me = A ? s.oobA : s.oobB;
+  const mg = +s.mgmtVlan, vms = vlist(s.vmVlans), stor = A ? +s.storVlanA : +s.storVlanB, storAll = [+s.storVlanA, +s.storVlanB];
+  const roce = s.proto === 'RoCEv2', switched = b.net.topo === 'switched';
+  const compute = [mg, ...vms].join(','), nodes = Array.from({length:b.N}, (_,i) => `${s.cluster}-N${i+1}`);
+  const date = new Date().toLocaleDateString('en-GB');
+  const head = c => [`${c} ${'='.repeat(70)}`, `${c} ${host} · ${b.sw.model} · ${b.V.name}`, `${c} Baseline for ${b.P.os === 'al' ? 'Azure Local' : 'Storage Spaces Direct'} · generated ${date} by S2D Server Sizer`,
+    `${c} Storage: ${switched ? `switched, ${b.net.speed} GbE ${s.proto}, VLAN ${stor} on this switch` : 'switchless (node-to-node), not on this switch'}`,
+    `${c} Review against the vendor's validated Azure Local / S2D switch guide before use. Set passwords, AAA and SNMP to local policy.`, `${c} ${'='.repeat(70)}`];
+  const L = [];
+  if (a.pm.v === 'aruba'){
+    L.push(...head('!'), `hostname ${host}`, `ntp server ${s.ntp} iburst`, 'ntp enable', 'ntp vrf mgmt', 'ssh server vrf mgmt', 'https-server vrf mgmt', '!', 'vrf KEEPALIVE', '!',
+      'interface mgmt', '    no shutdown', `    ip static ${me}/${s.oobMask}`, `    default-gateway ${s.oobGw}`, '!', 'lldp', 'spanning-tree', '!');
+    if (a.breakoutParents.length) L.push(`! Split ${a.breakoutParents.join(', ')} into 4 × 25G before applying the node port config`, '!');
+    L.push(`vlan ${mg}`, '    name MGMT');
+    vms.forEach(v => L.push(`vlan ${v}`, `    name VM-${v}`));
+    if (switched) storAll.forEach((v,i) => L.push(`vlan ${v}`, `    name STORAGE-${i+1}`));
+    L.push('!');
+    if (roce && switched) L.push('! RoCEv2 lossless class: SMB on priority 3 (PFC), cluster heartbeat on 7',
+      'qos queue-profile AZS-QUEUES', ...[0,1,2,4,5,6].map(p => `    map queue 0 local-priority ${p}`), '    map queue 1 local-priority 3', '    map queue 2 local-priority 7', '    name queue 1 SMB', '    name queue 2 CLUSTER-HB',
+      'qos schedule-profile AZS-SCHEDULE', '    dwrr queue 0 weight 48', '    dwrr queue 1 weight 50', '    dwrr queue 2 weight 2',
+      'apply qos queue-profile AZS-QUEUES schedule-profile AZS-SCHEDULE', 'qos trust cos', 'lldp dcbx', '!');
+    L.push('interface lag 256', '    no shutdown', '    description VSX-ISL', '    no routing', '    vlan trunk native 1', `    vlan trunk allowed ${compute}`, '    lacp mode active');
+    a.isl.forEach(p => L.push(`interface ${p}`, '    no shutdown', '    mtu 9198', '    description VSX-ISL', '    lag 256'));
+    L.push(`interface ${a.ka}`, '    no shutdown', '    vrf attach KEEPALIVE', '    description VSX-KEEPALIVE', `    ip address 192.168.255.${A ? 0 : 1}/31`, '!',
+      'vsx', '    system-mac 02:00:00:00:01:00', '    inter-switch-link lag 256', `    role ${A ? 'primary' : 'secondary'}`, `    keepalive peer 192.168.255.${A ? 1 : 0} source 192.168.255.${A ? 0 : 1} vrf KEEPALIVE`, '    linkup-delay-timer 180', '!');
+    a.mgmt.forEach((p,i) => L.push(`interface ${p}`, '    no shutdown', '    mtu 9198', `    description ${nodes[i]}-MGMT-COMPUTE`, '    no routing', `    vlan trunk native ${mg}`, `    vlan trunk allowed ${compute}`, '    spanning-tree port-type admin-edge', '    spanning-tree bpdu-guard'));
+    a.stor.forEach((p,i) => L.push(`interface ${p}`, '    no shutdown', '    mtu 9198', `    description ${nodes[i]}-STORAGE-${side}`, '    no routing', '    vlan trunk native 1', `    vlan trunk allowed ${stor}`, '    spanning-tree port-type admin-edge', ...(roce ? ['    flow-control priority 3', '    qos trust cos'] : [])));
+    if (a.upl.length){
+      L.push('!', 'interface lag 1 multi-chassis', '    no shutdown', '    description UPLINK-CORE', '    no routing', '    vlan trunk native 1', `    vlan trunk allowed ${compute}`, '    lacp mode active');
+      a.upl.forEach(p => L.push(`interface ${p}`, '    no shutdown', '    mtu 9198', '    description UPLINK-CORE', '    lag 1'));
+    }
+    L.push('!', 'write memory');
+  }
+  if (a.pm.v === 'dell'){
+    L.push(...head('!'), `hostname ${host}`, `ntp server ${s.ntp}`, '!', 'interface mgmt1/1/1', ' no shutdown', ' no ip address dhcp', ` ip address ${me}/${s.oobMask}`, '!', `management route 0.0.0.0/0 ${s.oobGw}`, '!',
+      'spanning-tree mode rstp', `spanning-tree rstp priority ${A ? 4096 : 8192}`, '!');
+    a.breakoutParents.forEach(p => L.push(`interface breakout ${p.replace('ethernet','')} map 25g-4x`));
+    if (a.breakoutParents.length) L.push('!');
+    [mg, ...vms, ...(switched ? storAll : [])].forEach(v => L.push(`interface vlan${v}`, ` description ${v === mg ? 'MGMT' : storAll.includes(v) && switched ? 'STORAGE-' + (storAll.indexOf(v)+1) : 'VM-' + v}`, ' no shutdown', ' mtu 9216'));
+    L.push('!');
+    if (roce && switched) L.push('dcbx enable', 'class-map type network-qos AZS_SMB', ' match qos-group 3', 'policy-map type network-qos AZS_PFC', ' class AZS_SMB', '  pause', '  pfc-cos 3',
+      'class-map type queuing AZS_Q_SMB', ' match queue 3', 'class-map type queuing AZS_Q_CLUSTER', ' match queue 5',
+      'policy-map type queuing AZS_ETS', ' class AZS_Q_SMB', '  bandwidth percent 50', ' class AZS_Q_CLUSTER', '  bandwidth percent 2', ' class class-default', '  bandwidth percent 48',
+      'trust dot1p-map AZS_TRUST', ' qos-group 0 dot1p 0-2,4-6', ' qos-group 3 dot1p 3', ' qos-group 5 dot1p 7',
+      'qos-map traffic-class AZS_TC', ' queue 0 qos-group 0', ' queue 3 qos-group 3', ' queue 5 qos-group 5',
+      'system qos', ' trust-map dot1p AZS_TRUST', ' ets mode on', '!');
+    a.isl.forEach(p => L.push(`interface ${p}`, ' description VLTi', ' no shutdown', ' no switchport', ' mtu 9216'));
+    L.push('!', 'vlt-domain 1', ` backup destination ${peer}`, ` discovery-interface ${a.isl.join(',')}`, ' peer-routing', ' vlt-mac 00:00:01:02:03:01', `${A ? ' primary-priority 1' : ' primary-priority 2'}`, '!');
+    a.mgmt.forEach((p,i) => L.push(`interface ${p}`, ` description ${nodes[i]}-MGMT-COMPUTE`, ' no shutdown', ' switchport mode trunk', ` switchport access vlan ${mg}`, ...(vms.length ? [` switchport trunk allowed vlan ${vms.join(',')}`] : []), ' mtu 9216', ' flowcontrol receive off', ' spanning-tree port type edge'));
+    a.stor.forEach((p,i) => L.push(`interface ${p}`, ` description ${nodes[i]}-STORAGE-${side}`, ' no shutdown', ' switchport mode trunk', ` switchport trunk allowed vlan ${stor}`, ' mtu 9216', ' flowcontrol receive off', ' flowcontrol transmit off', ' spanning-tree port type edge',
+      ...(roce ? [' priority-flow-control mode on', ' ets mode on', ' trust-map dot1p AZS_TRUST', ' qos-map traffic-class AZS_TC', ' service-policy input type network-qos AZS_PFC', ' service-policy output type queuing AZS_ETS'] : [])));
+    if (a.upl.length){
+      L.push('!', 'interface port-channel1', ' description UPLINK-CORE', ' no shutdown', ' switchport mode trunk', ` switchport trunk allowed vlan ${compute}`, ' mtu 9216', ' vlt-port-channel 1');
+      a.upl.forEach(p => L.push(`interface ${p}`, ' description UPLINK-CORE', ' no shutdown', ' no switchport', ' mtu 9216', ' channel-group 1 mode active'));
+    }
+    L.push('!', 'write memory');
+  }
+  if (a.pm.v === 'cisco'){
+    L.push(...head('!'), `hostname ${host}`, 'feature lacp', 'feature vpc', 'feature lldp', '!', 'vrf context management', `  ip route 0.0.0.0/0 ${s.oobGw}`, 'interface mgmt0', '  vrf member management', `  ip address ${me}/${s.oobMask}`, `ntp server ${s.ntp} use-vrf management`, '!',
+      'spanning-tree port type edge bpduguard default', '!');
+    a.breakoutParents.forEach(p => L.push(`interface breakout module 1 port ${p.replace('Ethernet1/','')} map 25g-4x`));
+    L.push(`vlan ${mg}`, '  name MGMT');
+    vms.forEach(v => L.push(`vlan ${v}`, `  name VM-${v}`));
+    if (switched) storAll.forEach((v,i) => L.push(`vlan ${v}`, `  name STORAGE-${i+1}`));
+    L.push('!');
+    if (roce && switched) L.push('class-map type qos match-all RDMA', '  match cos 3', 'class-map type qos match-all CLUSTER', '  match cos 7',
+      'policy-map type qos AZS_QOS_MARKING', '  class RDMA', '    set qos-group 3', '  class CLUSTER', '    set qos-group 7', '  class class-default', '    set qos-group 0',
+      'policy-map type queuing AZS_QUEUING', '  class type queuing c-out-8q-q3', '    bandwidth remaining percent 50', '    random-detect minimum-threshold 300 kbytes maximum-threshold 300 kbytes drop-probability 100 weight 0 ecn',
+      ...[1,2,4,5,6].flatMap(q => [`  class type queuing c-out-8q-q${q}`, '    bandwidth remaining percent 0']), '  class type queuing c-out-8q-q7', '    bandwidth percent 2', '  class type queuing c-out-8q-q-default', '    bandwidth remaining percent 48',
+      'policy-map type network-qos AZS_NETWORK_QOS', '  class type network-qos c-8q-nq3', '    pause pfc-cos 3', '    mtu 9216', '  class type network-qos c-8q-nq-default', '    mtu 9216',
+      'system qos', '  service-policy type queuing output AZS_QUEUING', '  service-policy type network-qos AZS_NETWORK_QOS', '!');
+    L.push('vpc domain 1', '  peer-switch', `  role priority ${A ? 10 : 20}`, `  peer-keepalive destination ${peer} source ${me} vrf management`, '  peer-gateway', '  auto-recovery', '  ip arp synchronize', '!',
+      'interface port-channel100', '  description vPC-PEER-LINK', '  switchport mode trunk', `  switchport trunk allowed vlan ${compute}`, '  spanning-tree port type network', '  vpc peer-link');
+    a.isl.forEach(p => L.push(`interface ${p}`, '  description vPC-PEER-LINK', '  switchport mode trunk', `  switchport trunk allowed vlan ${compute}`, '  channel-group 100 mode active', '  no shutdown'));
+    L.push('!');
+    a.mgmt.forEach((p,i) => L.push(`interface ${p}`, `  description ${nodes[i]}-MGMT-COMPUTE`, '  switchport mode trunk', `  switchport trunk native vlan ${mg}`, `  switchport trunk allowed vlan ${compute}`, '  spanning-tree port type edge trunk', '  mtu 9216', '  no shutdown'));
+    a.stor.forEach((p,i) => L.push(`interface ${p}`, `  description ${nodes[i]}-STORAGE-${side}`, '  switchport mode trunk', `  switchport trunk allowed vlan ${stor}`, '  spanning-tree port type edge trunk', '  mtu 9216',
+      ...(roce ? ['  priority-flow-control mode on', '  service-policy type qos input AZS_QOS_MARKING'] : []), '  no shutdown'));
+    if (a.upl.length){
+      L.push('!', 'interface port-channel1', '  description UPLINK-CORE', '  switchport mode trunk', `  switchport trunk allowed vlan ${compute}`, '  mtu 9216', '  vpc 1');
+      a.upl.forEach(p => L.push(`interface ${p}`, '  description UPLINK-CORE', '  switchport mode trunk', `  switchport trunk allowed vlan ${compute}`, '  mtu 9216', '  channel-group 1 mode active', '  no shutdown'));
+    }
+    L.push('!', 'copy running-config startup-config');
+  }
+  if (a.pm.v === 'nvidia'){
+    L.push(...head('#'), `nv set system hostname ${host}`, `nv set interface eth0 ip address ${me}/${s.oobMask}`, `nv set vrf mgmt router static 0.0.0.0/0 via ${s.oobGw}`, `nv set service ntp mgmt server ${s.ntp}`);
+    a.breakoutParents.forEach(p => L.push(`nv set interface ${p} link breakout 4x25G`));
+    L.push(`nv set bridge domain br_default vlan ${[mg, ...vms, ...(switched ? storAll : [])].join(',')}`, '# MLAG',
+      `nv set interface peerlink bond member ${a.isl.join(',')}`, 'nv set interface peerlink type peerlink', 'nv set mlag mac-address 44:38:39:BE:EF:AA', `nv set mlag backup ${peer} vrf mgmt`, 'nv set mlag peer-ip linklocal', `nv set mlag priority ${A ? 1000 : 2000}`, 'nv set mlag init-delay 100');
+    if (roce && switched) L.push('# RoCEv2 lossless (PFC/ETS/ECN) profile', 'nv set qos roce enable on', 'nv set qos roce mode lossless');
+    a.mgmt.forEach((p,i) => L.push(`nv set interface ${p} description ${nodes[i]}-MGMT-COMPUTE`, `nv set interface ${p} link mtu 9216`, `nv set interface ${p} bridge domain br_default vlan ${compute}`, `nv set interface ${p} bridge domain br_default untagged ${mg}`, `nv set interface ${p} bridge domain br_default stp admin-edge on`, `nv set interface ${p} bridge domain br_default stp bpdu-guard on`));
+    a.stor.forEach((p,i) => L.push(`nv set interface ${p} description ${nodes[i]}-STORAGE-${side}`, `nv set interface ${p} link mtu 9216`, `nv set interface ${p} bridge domain br_default vlan ${stor}`, `nv set interface ${p} bridge domain br_default stp admin-edge on`));
+    if (a.upl.length) L.push(`nv set interface uplink bond member ${a.upl.join(',')}`, 'nv set interface uplink bond mlag id 1', `nv set interface uplink bridge domain br_default vlan ${compute}`, 'nv set interface uplink link mtu 9216');
+    L.push('nv config apply', 'nv config save');
+  }
+  // port map summary
+  const map = [`${a.pm.v === 'nvidia' ? '#' : '!'} Port map: ${a.mgmt.length ? `node mgmt/compute ${a.mgmt[0]}–${a.mgmt[a.mgmt.length-1]}` : ''}${a.stor.length ? ` · node storage ${a.stor[0]}–${a.stor[a.stor.length-1]}` : ''} · peer link ${a.isl.join(', ')}${a.ka ? ` · keepalive ${a.ka}` : ''}${a.upl.length ? ` · uplinks ${a.upl.join(', ')}` : ''}`];
+  L.splice(6, 0, ...map);
+  return L.join('\n');
+}
+let torTab = 'A', lastTor = '', lastShut = '';
+function renderTor(b){
+  const sec = $('torPanel');
+  sec.hidden = !b || !b.N || b.existing || !PORTMAP[b.sw.model];
+  if (sec.hidden) return;
+  lastTor = torConfig(b, torTab);
+  $('torCode').textContent = lastTor;
+  $('torFile').textContent = `${state.cluster}-TOR-${torTab}.${b.sw.model.startsWith('NVIDIA') ? 'sh' : 'cfg'}`;
+  $('torScope').textContent = `${b.sw.model} · ${b.V.mlag}${state.proto === 'RoCEv2' && b.net.topo === 'switched' ? ' · DCB' : ''}`;
+}
+/* ---------- UPS management & cluster-aware shutdown ---------- */
+const UPS_MGMT = {
+  apc:{card:'APC Network Management Card 3 (AP9641)', cardNote:'Embedded on current SRT models; if the quoted SKU only has an empty SmartSlot, add an AP9641', cardEmbedded:true,
+    sw:'APC PowerChute Network Shutdown (PCNS) v5', swNote:'One agent per node, listening to both UPS NMCs. Hyper-V VM sequencing needs the virtualisation/HCI subscription (SFPCNS)', swQty:'node',
+    redundancy:'Configure PCNS as a Redundant UPS setup so it shuts down only when both UPS are critical', hook:'PCNS "Run this command file" (on each node) → S2D-UPS-Shutdown.ps1',
+    caveat:'Schneider states PCNS is compatible with Azure Stack HCI but publishes no S2D/Azure Local install guide, so the cluster-aware script does the cluster steps', verify:false},
+  eaton:{card:'Eaton Network-M3 network card (or Network-M2)', cardNote:'Ordered separately unless the SKU includes a network card', cardEmbedded:false,
+    sw:'Eaton Intelligent Power Manager (IPM 2) + Intelligent Power Protector (IPP) agent', swNote:'IPP on every node, IPM on a management VM or server outside the cluster. Full cluster shutdown actions need an IPM Silver or Gold licence', swQty:'node',
+    redundancy:'Set the IPP/IPM redundancy level so shutdown waits until both UPS are on low battery', hook:'IPP shutdown script / IPM custom action → S2D-UPS-Shutdown.ps1',
+    caveat:"Eaton's published integrations centre on VMware, Nutanix and VxRail; Hyper-V failover cluster and S2D behaviour isn't documented, so the script handles the cluster", verify:false},
+  vertiv:{card:'Vertiv RDU101 IntelliSlot communications card', cardNote:'Web, SNMP and Modbus TCP; one per UPS', cardEmbedded:false,
+    sw:'Vertiv Power Assist', swNote:"Free; multi-server and scripted sequential shutdown with Hyper-V support. Vertiv's GXT5 page lists it for USB connection, so confirm network (RDU101/SNMP) shutdown before ordering", swQty:'node',
+    redundancy:'Confirm Power Assist can wait for both UPS; otherwise drive shutdown from SNMP traps on both RDU101 cards', hook:'Power Assist scripted shutdown → S2D-UPS-Shutdown.ps1',
+    caveat:'Network shutdown of several hosts from the RDU101 is the least documented of the four. Verify before treating it as meeting the requirement', verify:true},
+  riello:{card:'Riello NetMan 208 network card', cardNote:'Web, SNMP, Modbus; one per UPS', cardEmbedded:false,
+    sw:'Riello PowerShield3', swNote:'Agent on every node. Free for a single UPS; the full licence covers multiple UPS (2N needs it)', swQty:'node',
+    redundancy:'Configure PowerShield3 to monitor both NetMan cards and shut down only when both UPS are critical', hook:'PowerShield3 command/script action → S2D-UPS-Shutdown.ps1',
+    caveat:'Riello documents use in virtualised environments but not Hyper-V failover clusters, so the script handles the cluster', verify:false}
+};
+function upsShutdownScript(b){
+  const s = state, nodes = Array.from({length:b.N}, (_,i) => `${s.cluster}-N${i+1}`).join("', '");
+  const R = String.raw, date = new Date().toLocaleString('en-GB',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'Europe/London'}).replace(',', '');
+  const M = UPS_MGMT[s.upsVendor] || UPS_MGMT.apc;
+  return R`#Requires -Version 5.1
+#Requires -RunAsAdministrator
+#Requires -Modules FailoverClusters, Hyper-V
+<#
+.SYNOPSIS
+    Cluster-aware UPS shutdown for S2D cluster ${s.cluster}. Generated by S2D Server Sizer (${date}).
+.DESCRIPTION
+    Install on every node and call it from the UPS agent (${M.hook.split(' → ')[0]}).
+    All nodes run it; the first node that is Up (sorted by name) becomes the coordinator and:
+      1. stops or saves every clustered VM in parallel, turning off any that miss the timeout
+      2. logs any running storage repair jobs (they resume after restart)
+      3. stops the whole cluster with Stop-Cluster, so CSVs and the S2D pool go offline cleanly
+      4. shuts down the other nodes, then itself
+    Other nodes wait for the cluster service to stop, then shut themselves down. If the coordinator
+    never finishes (for example it lost power first), each node stops its own VMs and leaves the cluster.
+    Default mode is Test, which only logs what it would do.
+.EXAMPLE
+    .\S2D-UPS-Shutdown.ps1 -Mode Test
+    .\S2D-UPS-Shutdown.ps1 -Mode Shutdown -VmAction ShutDown
+#>
+[CmdletBinding()]
+param(
+    [ValidateSet('Test','Shutdown')][string]$Mode = 'Test',
+    [ValidateSet('ShutDown','Save')][string]$VmAction = 'ShutDown',
+    [int]$VmTimeoutSec = 300,
+    [int]$PeerWaitSec  = 600,
+    [string]$LogPath   = 'C:\Temp\S2DPlan'
+)
+$ErrorActionPreference = 'Continue'
+$ExpectedNodes = @('${nodes}')
+New-Item -ItemType Directory -Path $LogPath -Force | Out-Null
+$LogFile = Join-Path $LogPath ('UPS-Shutdown-{0}-{1}.log' -f $env:COMPUTERNAME, (Get-Date -Format 'dd-MM-yyyy_HHmmss'))
+function Write-Log([string]$Message) {
+    $line = '{0}  {1}' -f (Get-Date -Format 'dd/MM/yyyy HH:mm:ss'), $Message
+    Add-Content -Path $LogFile -Value $line
+    Write-Host $line
+}
+function Invoke-Step([string]$What, [scriptblock]$Action) {
+    if ($Mode -eq 'Test') { Write-Log "[TEST] would: $What"; return }
+    Write-Log $What
+    try { & $Action } catch { Write-Log "  failed: $($_.Exception.Message)" }
+}
+
+$me = $env:COMPUTERNAME
+Write-Log "UPS shutdown triggered on $me (mode $Mode, VM action $VmAction)"
+$cluster = $null
+try { $cluster = Get-Cluster -ErrorAction Stop } catch { Write-Log "Cluster not reachable: $($_.Exception.Message)" }
+
+$upNodes = @()
+if ($cluster) { $upNodes = @(Get-ClusterNode -Cluster $cluster.Name | Where-Object State -eq 'Up' | Sort-Object Name | ForEach-Object { $_.Name }) }
+$coordinator = if ($upNodes.Count) { $upNodes[0] } else { $me }
+Write-Log ("Nodes up: {0}. Coordinator: {1}" -f ($upNodes -join ', '), $coordinator)
+
+if ($coordinator -ieq $me -and $cluster) {
+    # 1. VMs
+    $vmGroups = @(Get-ClusterGroup -Cluster $cluster.Name | Where-Object { $_.GroupType -eq 'VirtualMachine' -and $_.State -eq 'Online' })
+    Write-Log "$($vmGroups.Count) clustered VM(s) running"
+    $jobs = @()
+    foreach ($g in $vmGroups) {
+        $owner = $g.OwnerNode.Name
+        if ($Mode -eq 'Test') { Write-Log "[TEST] would $VmAction $($g.Name) on $owner"; continue }
+        if ($VmAction -eq 'Save') { $jobs += Stop-ClusterGroup -Cluster $cluster.Name -Name $g.Name -Wait 0 -ErrorAction SilentlyContinue | Out-Null }
+        else { $jobs += Stop-VM -Name $g.Name -ComputerName $owner -Force -AsJob }
+    }
+    if ($Mode -ne 'Test') {
+        $deadline = (Get-Date).AddSeconds($VmTimeoutSec)
+        do {
+            Start-Sleep -Seconds 10
+            $still = @(Get-ClusterGroup -Cluster $cluster.Name | Where-Object { $_.GroupType -eq 'VirtualMachine' -and $_.State -notin 'Offline','Failed' })
+            Write-Log "  $($still.Count) VM(s) still stopping"
+        } while ($still.Count -and (Get-Date) -lt $deadline)
+        foreach ($g in $still) { Invoke-Step "Turn off $($g.Name) (missed the $VmTimeoutSec s timeout)" { Stop-VM -Name $g.Name -ComputerName $g.OwnerNode.Name -TurnOff -Force } }
+    }
+    # 2. Storage jobs
+    $sj = @(Get-StorageJob -ErrorAction SilentlyContinue | Where-Object JobState -eq 'Running')
+    if ($sj.Count) { Write-Log ("Storage jobs running (resume after restart): " + (($sj | ForEach-Object { "$($_.Name) $($_.PercentComplete)%" }) -join ', ')) }
+    # 3. Cluster
+    Invoke-Step "Stop-Cluster $($cluster.Name): CSVs and the S2D pool go offline cleanly" { Stop-Cluster -Cluster $cluster.Name -Force -Confirm:$false }
+    # 4. Nodes
+    foreach ($n in ($ExpectedNodes | Where-Object { $_ -ine $me })) {
+        Invoke-Step "Shut down $n" { Stop-Computer -ComputerName $n -Force -ErrorAction Stop }
+    }
+    Invoke-Step "Shut down $me (coordinator, last)" { Stop-Computer -Force }
+}
+else {
+    Write-Log "Waiting up to $PeerWaitSec s for $coordinator to stop the cluster"
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    while ($sw.Elapsed.TotalSeconds -lt $PeerWaitSec -and (Get-Service ClusSvc).Status -ne 'Stopped') { Start-Sleep -Seconds 10 }
+    if ((Get-Service ClusSvc).Status -ne 'Stopped') {
+        Write-Log 'Coordinator did not finish in time: stopping local VMs and leaving the cluster'
+        Invoke-Step "Stop running VMs on $me" { Get-VM | Where-Object State -eq 'Running' | Stop-VM -Force }
+        Invoke-Step "Stop cluster service on $me" { Stop-ClusterNode -Name $me -ErrorAction Stop }
+    }
+    Invoke-Step "Shut down $me" { Stop-Computer -Force }
+}
+Write-Log 'Done'
+`;
+}
+/* ---------- render ---------- */
+let lastBom = [], lastPlan = '';
+function renderPlatforms(){
+  let html = '', group = '';
+  Object.entries(PLATFORMS).forEach(([k,p]) => {
+    if (p.group !== group){ group = p.group; html += `<div class="plat-group">${group}</div>`; }
+    html += `<button type="button" class="plat" data-p="${k}" aria-pressed="${state.platform === k}"><b>${esc(p.label)}</b><span>${esc(p.sub)}</span></button>`;
+  });
+  $('platforms').innerHTML = html;
+  $('platforms').querySelectorAll('[data-p]').forEach(b => b.addEventListener('click', () => {
+    const P = PLATFORMS[b.dataset.p];
+    state.platform = b.dataset.p; state.model = 'auto';
+    if (P.sw && state.swVendor !== 'existing') { state.swVendor = P.sw; $('swVendor').value = P.sw; }
+    $('platforms').querySelectorAll('[data-p]').forEach(x => x.setAttribute('aria-pressed', x === b));
+    renderModels(); update();
+  }));
+}
+function renderModels(){
+  const P = PLATFORMS[state.platform];
+  if (!P.models) return;
+  const keep = state.model; state.model = 'auto';
+  const list = modelList(P); state.model = keep;
+  if (!list.some(m => m.id === keep)) state.model = 'auto';
+  // models hidden because of the OS target: shown disabled with the reason
+  const blocked = P.os === 'ws' ? P.models.filter(m => (state.legacy || m.gen === 'current') && (state.cpuVendor === 'auto' || m.cpuv === state.cpuVendor) && !m.os.includes(state.targetOS)) : [];
+  const tag = m => m.gen === 'current' ? '' : ` · ${m.g}`;
+  $('model').innerHTML = `<option value="auto">Auto (best fit across ${list.length} model${list.length === 1 ? '' : 's'})</option>`
+    + list.map(m => `<option value="${m.id}">${esc(m.name)} · ${m.u}U · ${m.sockets}P ${m.cpuv === 'amd' ? 'EPYC' : 'Xeon'}${tag(m)} · ${esc(m.note)}</option>`).join('')
+    + blocked.map(m => `<option disabled>${esc(m.name)} · not supported on Windows Server ${state.targetOS} (${m.os.join('/')})</option>`).join('');
+  $('model').value = state.model;
+  $('osField').hidden = P.os !== 'ws';
+  $('osHint').textContent = P.os === 'ws' ? 'Only models certified for this OS are offered' : '';
+}
+function bind(){
+  document.querySelectorAll('[data-k]').forEach(el => {
+    const k = el.dataset.k;
+    if (el.hasAttribute('data-b')) el.checked = !!state[k]; else el.value = state[k];
+    el.addEventListener('input', () => {
+      if (el.hasAttribute('data-b')) state[k] = el.checked;
+      else state[k] = el.hasAttribute('data-n') ? (parseFloat(el.value) || 0) : el.value;
+      if (['cpuVendor','sockets','channels','targetOS','legacy'].includes(k)) renderModels();
+      if (k === 'profile'){ state.ratio = PROFILES[state.profile].ratio; $('ratio').value = state.ratio; }
+      update();
+    });
+  });
+}
+function meter(label, used, cap, unit, sub){
+  const p = cap > 0 ? used/cap : 9, cls = p > 1 ? 'bad' : p > 0.85 ? 'warn' : 'ok';
+  return `<div class="meter"><div class="lab"><span>${label}</span><span>${(p*100).toFixed(0)}%</span></div>
+    <div class="track"><div class="fill ${cls}" style="width:${Math.min(100, p*100).toFixed(1)}%"></div></div>
+    <div class="sub">${unit(used)} of ${unit(cap)}${sub ? ' · ' + sub : ''}</div></div>`;
+}
+function renderBom(bom){
+  lastBom = bom;
+  let cat = '', rows = '';
+  bom.forEach(r => { if (r.cat !== cat){ cat = r.cat; rows += `<tr class="cat"><td colspan="4">${esc(cat)}</td></tr>`; } rows += `<tr><td>${esc(r.item)}</td><td>${esc(r.spec)}</td><td class="q">${n0(r.qty)}</td><td class="n">${esc(r.note)}</td></tr>`; });
+  $('bom').innerHTML = rows;
+}
+const order = {bad:0, warn:1, info:2};
+const renderNotes = notes => $('notes').innerHTML = notes.sort((x,y) => order[x.lvl]-order[y.lvl]).map(n => `<li class="${n.lvl}">${n.t}</li>`).join('');
+function setScope(){
+  const P = PLATFORMS[state.platform], kind = P.azure ? state.platform : 'onprem';
+  document.querySelectorAll('[data-scope]').forEach(el => {
+    const sc = el.dataset.scope;
+    el.hidden = sc === 'generic' ? state.platform !== 'generic' : sc !== kind && !(sc === 'onprem' && false);
+  });
+  $('exportPanel').hidden = state.platform === 'az-iaas';
+  $('powerPanel').hidden = !!P.azure;
+  $('licPanel').hidden = !!P.azure;
+  if (P.azure) $('torPanel').hidden = true;
+  $('platScope').textContent = P.azure ? 'Microsoft Azure' : `${P.label} · ${P.os === 'al' ? 'Azure Local' : 'Windows Server'} · ${state.swVendor === 'existing' ? 'existing switches' : SWITCHES[state.swVendor].name}`;
+}
+function update(){
+  setScope();
+  const s = state, P = PLATFORMS[s.platform];
+  $('nodesFixed').disabled = s.nodesMode !== 'fixed';
+  const nd = needs();
+  $('needDerived').innerHTML = P.azure && s.platform === 'az-s2d'
+    ? `<span>Workload data <b>${n2(nd.dataTiB)} TiB</b></span><span>Guest cluster sized from the panel below</span>`
+    : `<span>vCPU <b>${n0(nd.vcpu)}</b></span>${P.azure ? '' : `<span>Physical cores <b>${n0(nd.cores)}</b></span>`}<span>RAM <b>${n0(nd.ram)} GiB</b></span><span>Data <b>${n2(nd.dataTiB)} TiB</b></span><span>Usable volume space <b>${n2(nd.usableTiB)} TiB</b></span>`;
+  if (s.platform === 'az-s2d') return renderAzS2D(sizeAzS2D());
+  if (s.platform === 'az-iaas') return renderAzIaas(sizeAzIaas());
+  renderOnPrem(sizeOnPrem());
+}
+function renderOnPrem(b){
+  const s = state;
+  if (!b.N){
+    $('headline').innerHTML = '<span class="what">No fit</span>';
+    ['spec','meters','net','bom','powerCards','rackDiag','rackBP'].forEach(id => $(id).innerHTML = '');
+    renderNotes(b.notes); $('exportText').value = ''; lastPlan = ''; lastBom = []; $('modelHint').textContent = '';
+    return;
+  }
+  const bom = buildOnPrem(b), nd = b.need, m = b.m;
+  $('modelHint').textContent = s.model === 'auto' ? `Chosen: ${m.name}` : m.note;
+  $('buildScope').textContent = `${PROFILES[s.profile].label} · N+${s.F}`;
+  $('headline').innerHTML = `<span class="n">${b.N}</span><span class="what">× ${esc(m.name)}</span><span class="sub">${RES[b.res].label} · ${b.media === 'HDD' ? 'hybrid' : 'all-' + b.media} · ${b.net.topo} ${b.net.speed} GbE ${s.proto} · ${b.rackU}U of rack</span>`;
+  const drv = `${b.dr.d} × ${b.dr.S} TB ${b.media === 'HDD' ? 'HDD' : b.media}${b.dr.cacheCount ? ` + ${b.dr.cacheCount} × ${b.dr.cacheTB} TB NVMe cache` : ''}`;
+  const swLine = b.existing ? 'Existing ToR pair' : `2 × ${b.sw.model} (${b.V.mlag})`;
+  $('spec').innerHTML = `
+    <dt>CPU</dt><dd>${m.sockets} × ${b.cps}-core<span class="m">${esc(m.cpu)} · ${b.coresNode} cores · ${HOST_CORES} reserved for host and S2D</span></dd>
+    <dt>Memory</dt><dd>${b.dimm.total} GB<span class="m">${b.dimm.count} × ${b.dimm.size} GB RDIMM · ${b.dimm.dpc} DPC · ${m.ch} ch/socket</span></dd>
+    <dt>Boot</dt><dd>${esc(m.boot)}</dd>
+    <dt>Drives</dt><dd>${drv}<span class="m">${b.dr.d} of ${b.dr.slots} bays · ${b.media === 'NVMe' ? 'direct-attach NVMe' : esc(m.hba || 'pass-through HBA')}</span></dd>
+    <dt>Network</dt><dd>2 × 25 GbE OCP (mgmt/compute)<span class="m">+ ${b.net.ports} × ${b.net.speed} GbE ${s.proto} storage, ${b.net.topo}</span></dd>
+    <dt>Switches</dt><dd>${esc(swLine)}<span class="m">${b.existing ? 'Check free ports and DCB support' : esc(b.sw.desc)}</span></dd>
+    <dt>Licences</dt><dd>${b.P.os === 'al' ? `Azure Local: ${n0(b.N*b.coresNode)} cores` : `WS Datacenter: ${n0(b.lic.total)} cores`}<span class="m">${b.lic.perNode} per node${b.P.os === 'al' ? '' : ` (${b.N} × 16-core + ${b.lic.addPacks} × 2-core packs)`} · ${esc(b.lic.bmc.ctl)} licence × ${b.N}</span></dd>
+    <dt>Power</dt><dd>2 × ${b.psu} W<span class="m">~${n0(b.nodeW)} W per node under load, ${n0(b.nodeW*b.N)} W cluster</span></dd>`;
+  $('meterTitle').textContent = s.F > 0 ? `Utilisation with ${s.F} node${s.F > 1 ? 's' : ''} down` : 'Utilisation';
+  $('meters').innerHTML =
+    meter('Compute', nd.vcpu, b.vcpuCap, v => n0(v) + ' vCPU', `${s.ratio}:1 on ${b.active} node${b.active > 1 ? 's' : ''}`) +
+    meter('Memory', nd.ram, b.ramCap, v => n0(v) + ' GiB', `after ${HOST_RAM} GiB host${b.cacheMeta ? ` + ${n0(b.cacheMeta)} GiB cache metadata` : ''} per node`) +
+    meter('Storage', nd.usableTiB, b.usableTiB, v => n2(v) + ' TiB', `${(b.e*100).toFixed(1)}% efficient after ${n2(b.reserveTiB)} TiB reserve`) + (() => {
+      const g = 1 + s.growth/100, perUsable = s.disk/1024/(1 - Math.min(0.9, s.freeTarget/100));
+      const lim = [['compute', b.vcpuCap/s.vcpu], ['memory', b.ramCap/s.ram], ['storage', b.usableTiB/perUsable]].sort((x,y) => x[1] - y[1]);
+      const cap = Math.floor(lim[0][1]), sized = Math.ceil(s.vms*g);
+      return `<div class="meter"><div class="lab"><span>Cluster capacity</span><span>~${n0(cap)} VMs</span></div><div class="sub">${s.vms} today, ${sized} with growth · ${cap > sized ? `room for ~${n0(cap - sized)} more` : 'no spare'} · limited by ${lim[0][0]}, then ${lim[1][0]} (~${n0(lim[1][1])})</div></div>`;
+    })();
+  renderNotes(b.notes);
+
+  // network design
+  const sw = b.sw, V = b.V;
+  const ports = (n, used, last) => { let h = ''; for (let i=0;i<n;i++) h += `<i class="${i < used ? (i >= used - last ? 'l' : 'u') : ''}"></i>`; return h; };
+  const torCard = b.existing
+    ? `<div class="netcard"><h3>ToR switches</h3><p>Existing pair. Needs ${sw.used25} × 25 GbE and ${sw.used100} × 100 GbE ports free per switch${b.net.topo === 'switched' ? ', plus DCB (PFC priority 3, ETS) and LLDP' : ''}. Check it is on Microsoft's validated switch list for ${b.P.os === 'al' ? 'Azure Local' : 'S2D'} support.</p></div>`
+    : `<div class="netcard"><h3>ToR pair · ${esc(sw.model)}</h3><p>${esc(sw.desc)}, ${V.mlag}${V.keepalive ? ' with keepalive' : ''}.</p><p class="m">${esc(V.alt)}</p>
+        ${sw.breakout
+          ? `<p class="m">100G ports per switch: ${sw.used100} of ${sw.p100} used, including ${Math.ceil(sw.used25/4)} for 25G breakouts</p><div class="ports">${ports(sw.p100, sw.used100, (s.uplinkSpeed === 100 ? s.uplinks : 0) + 2)}</div>`
+          : `<p class="m">25G ports per switch: ${sw.used25} of ${sw.p25} used</p><div class="ports">${ports(sw.p25, sw.used25, (s.uplinkSpeed !== 100 ? s.uplinks : 0) + (V.keepalive ? 1 : 0))}</div>
+             <p class="m">100G ports per switch: ${sw.used100} of ${sw.p100} used (2 × ${V.peer}${s.uplinkSpeed === 100 ? `, ${s.uplinks} uplink` : ''})</p><div class="ports">${ports(sw.p100, sw.used100, (s.uplinkSpeed === 100 ? s.uplinks : 0) + 2)}</div>`}
+        <p class="m">${esc(V.optics)}</p>
+      </div>`;
+  const storCard = `<div class="netcard"><h3>Storage network</h3>
+      <p>${b.net.topo === 'switched' ? `Switched through the ToR pair, one storage port per node to each switch.` : b.N === 2 ? `Direct connect: ${b.net.ports} links between the two nodes.` : `Full mesh: ${Math.floor(b.net.ports/(b.N-1))} link(s) between every pair of nodes.`}</p>
+      <p class="m">${b.net.speed} GbE ${s.proto} · SMB Direct + Multichannel · Network ATC storage intent, VLANs 711/712${s.proto === 'RoCEv2' ? ' · DCB: PFC priority 3, ETS 50% SMB, 1–2% heartbeat (priority 7)' : ''}</p></div>`;
+  const mgmtCard = `<div class="netcard"><h3>Management &amp; compute</h3><p>2 × 25 GbE per node, one to each ToR, as a Switch Embedded Team.</p><p class="m">Network ATC intent: Management + Compute · VM VLANs trunked · LLDP enabled</p></div>`;
+  const oobCard = `<div class="netcard"><h3>Out-of-band &amp; services</h3><p>${b.lic.bmc.ctl} ports to the OOB switch. ${{Cloud:'Cloud witness in an Azure storage account.', FileShare:'File share witness on a server outside the cluster.', USB:'USB witness on a router share.'}[s.witness]}</p><p class="m">AD DS and DNS on the management network${b.P.os === 'al' ? ' · Azure Arc, Key Vault and outbound HTTPS to Azure endpoints' : ''}</p></div>`;
+  $('netTitle').textContent = 'Network design';
+  $('net').innerHTML = torCard + storCard + mgmtCard + oobCard;
+  $('netScope').textContent = `${b.net.topo} storage · ${b.rackU}U`;
+  renderBom(bom);
+  $('licPanel').hidden = false;
+  $('licScope').textContent = `${b.N} nodes · ${b.lic.perNode} licensed cores each`;
+  $('licBody').innerHTML = b.lic.rows.map(r => `<tr><td>${esc(r.item)}</td><td class="q">${n0(r.qty)}</td><td class="n">${esc(r.unit)}</td><td class="n">${esc(r.note)}</td></tr>`).join('');
+  $('licNotes').innerHTML = b.lic.notes.map(t => `<li class="info">${esc(t)}</li>`).join('');
+  renderPower(b);
+  renderTor(b);
+
+  // export plan
+  const volCount = b.N === 2 ? 2 : b.N;
+  let per = Math.ceil(nd.usableTiB/volCount*2)/2;
+  if (per*volCount > b.usableTiB) per = Math.floor(b.usableTiB/volCount*2)/2;
+  const pre = {nested2:'NMirror', nestedmap:'NMAP', mirror3:'Mirror', mirror2:'Mirror', map:'MAP', parity2:'Parity'}[b.res];
+  const plan = {source:'s2d-server-sizer', v:1, plan:{
+    env:'onprem', cluster:s.cluster, nodes:b.N, media:b.media, capCount:b.dr.d, capTB:b.dr.S, cacheCount:b.dr.cacheCount, cacheTB:b.dr.cacheTB,
+    os: b.P.os === 'al' ? '2025' : s.targetOS, reserveMode:'auto', headroom:0,
+    storageTopo:b.net.topo, rdmaPorts:b.net.ports, rdmaSpeed:b.net.speed, rdmaProto:s.proto, mgmtPorts:2, witness:s.witness, boot:'mirror',
+    volumes:Array.from({length:volCount}, (_,i) => ({name:`${pre}-Vol${String(i+1).padStart(2,'0')}`, size:per, unit:'TiB', res:b.res, mirror:20, fs:'ReFS', prov:'Fixed'}))
+  }};
+  lastPlan = JSON.stringify(plan);
+  $('exportText').value = JSON.stringify(plan, null, 2);
+}
+function renderAzS2D(r){
+  const s = state;
+  $('buildScope').textContent = `Azure · ${{sql:'SQL FCI', file:'File server', other:'Clustered role'}[s.gRole]}`;
+  $('headline').innerHTML = `<span class="n">${r.N}</span><span class="what">× ${r.vm ? r.vm.name : 'no fit'}</span><span class="sub">S2D guest cluster · ${r.copies === 2 ? 'two' : 'three'}-way mirror · ${r.d} × ${r.disk.type} per VM · ${s.gPlace === 'aset' ? 'availability set' : 'zones'}</span>`;
+  $('spec').innerHTML = r.vm ? `
+    <dt>VM size</dt><dd>${r.vm.name}<span class="m">${r.vm.n} vCPU · ${r.vm.ram} GiB · ${r.vm.label}</span></dd>
+    <dt>Data disks</dt><dd>${r.d} × ${r.disk.type} ${r.disk.tier}<span class="m">${n0(r.disk.iops)} IOPS · ${n0(r.disk.mb)} MB/s each · caching None</span></dd>
+    <dt>Pool</dt><dd>${n2(r.N*r.d*r.gib/1024)} TiB raw<span class="m">${n2(r.usableTiB)} TiB usable at ${r.copies} copies · no cache, no reserve drives</span></dd>
+    <dt>Placement</dt><dd>${s.gPlace === 'aset' ? 'Availability set, separate fault domains' : 'One VM per availability zone'}</dd>
+    <dt>Witness</dt><dd>Cloud witness (storage account)</dd>` : '';
+  $('meterTitle').textContent = 'Fit';
+  $('meters').innerHTML =
+    meter('Storage', s.gUsable, r.usableTiB, v => n2(v) + ' TiB', `${r.copies}-way mirror`) +
+    meter('IOPS per disk', r.iopsDisk, r.disk.iops, v => n0(v), 'worst case, all writes') +
+    meter('Throughput per disk', r.mbDisk, r.disk.mb, v => n0(v) + ' MB/s', '');
+  renderNotes(r.notes);
+  $('netTitle').textContent = 'Azure design';
+  $('netScope').textContent = 'S2D in IaaS VMs';
+  $('net').innerHTML = `
+    <div class="netcard"><h3>Compute &amp; placement</h3><p>${r.N} × ${r.vm ? r.vm.name : '—'} ${s.gPlace === 'aset' ? 'in one availability set so each VM lands in a different fault domain.' : 'spread across availability zones.'}</p><p class="m">Windows Server Datacenter · Failover Clustering · S2D enabled with Enable-ClusterS2D</p></div>
+    <div class="netcard"><h3>Storage</h3><p>${r.d} identical ${r.disk.type} disks per VM, host caching None. S2D mirrors across VMs, so each write lands on ${r.copies} disks.</p><p class="m">Grow by adding the same disk to every VM · no host-level snapshots or disk resizing</p></div>
+    <div class="netcard"><h3>Network</h3><p>Single subnet, static private IPs, accelerated networking. Cluster and SMB traffic run over TCP; Azure VMs have no RDMA.</p><p class="m">${s.gRole === 'sql' ? 'Distributed network name for the FCI' : 'Client access point via DNN'} · NSG for 445, cluster ports and 443 to the witness</p></div>
+    <div class="netcard"><h3>Hybrid &amp; services</h3><p>AD DS reachable from the VNet (domain controllers in Azure or over ExpressRoute/VPN). Cloud witness in a storage account.</p><p class="m">Azure Backup at guest level · Bastion for admin access</p></div>`;
+  renderBom(buildAzS2D(r));
+  const capTB = Math.round(r.gib*GiB/TB*1000)/1000;
+  const res = r.N === 2 ? 'mirror2' : 'mirror3', per = Math.floor(r.usableTiB*0.97/r.N*4)/4;
+  const plan = {source:'s2d-server-sizer', v:1, plan:{
+    env:'azure-vm', cluster:'AZ-S2D01', nodes:r.N, media:'SSD', capCount:r.d, capTB, cacheCount:0, cacheTB:0, os:'2025',
+    reserveMode:'drives', reserveDrives:0, headroom:0, storageTopo:'switched', rdmaPorts:0, rdmaSpeed:25, rdmaProto:'iWARP', mgmtPorts:1, witness:'Cloud', boot:'mirror',
+    volumes:Array.from({length:r.N}, (_,i) => ({name:`${s.gRole === 'sql' ? 'SQL' : 'Data'}-Vol${String(i+1).padStart(2,'0')}`, size:Math.max(0.25, per), unit:'TiB', res, mirror:20, fs:'ReFS', prov:'Fixed'}))
+  }};
+  lastPlan = JSON.stringify(plan);
+  $('exportText').value = JSON.stringify(plan, null, 2);
+}
+function renderAzIaas(r){
+  const s = state;
+  $('buildScope').textContent = `Azure · ${PROFILES[s.profile].label}`;
+  $('headline').innerHTML = `<span class="n">${s.vms}</span><span class="what">× ${r.vm ? r.vm.name : 'no fit'}</span><span class="sub">Native Azure VMs · ${r.disk.type} ${r.disk.tier} data disk each · ${s.ahb ? 'Hybrid Benefit' : 'PAYG licensing'}</span>`;
+  $('spec').innerHTML = r.vm ? `
+    <dt>VM size</dt><dd>${r.vm.name}<span class="m">${r.vm.n} vCPU · ${r.vm.ram} GiB · ${r.vm.label}</span></dd>
+    <dt>OS disk</dt><dd>${r.disk.type === 'Standard SSD' ? 'Standard SSD E10' : 'Premium SSD P10'}, 128 GiB</dd>
+    <dt>Data disk</dt><dd>${r.disk.type} ${r.disk.tier}<span class="m">${n0(r.disk.iops)} IOPS · ${n0(r.disk.mb)} MB/s</span></dd>
+    <dt>Totals</dt><dd>${n0(s.vms*r.vm.n)} vCPU · ${n0(s.vms*r.vm.ram)} GiB<span class="m">${n2(s.vms*r.disk.gib/1024)} TiB provisioned data disks</span></dd>` : '';
+  $('meterTitle').textContent = 'Fit per VM';
+  $('meters').innerHTML = r.vm ? meter('vCPU', s.vcpu, r.vm.n, v => n0(v), 'requested vs size') + meter('Memory', s.ram, r.vm.ram, v => n0(v) + ' GiB', '') + meter('Data disk', r.dataGiB, r.disk.gib, v => n0(v) + ' GiB', '') : '';
+  renderNotes(r.notes);
+  $('netTitle').textContent = 'Azure design';
+  $('netScope').textContent = 'native IaaS';
+  $('net').innerHTML = `
+    <div class="netcard"><h3>Landing zone</h3><p>Hub-and-spoke VNets, NSGs per tier, Azure Firewall or NVA in the hub.</p><p class="m">Azure Policy, RBAC and tagging from the Cloud Adoption Framework landing zone</p></div>
+    <div class="netcard"><h3>Connectivity</h3><p>ExpressRoute or site-to-site VPN back to on-prem for AD DS, users and migration traffic.</p><p class="m">Private DNS zones · domain controllers in Azure for resilience</p></div>
+    <div class="netcard"><h3>Resilience</h3><p>Spread VMs across availability zones where the app supports it. Azure Backup for every VM; Azure Site Recovery for regional DR.</p></div>
+    <div class="netcard"><h3>Validate</h3><p>Run Azure Migrate against the real estate. Its performance-based assessment right-sizes each VM, which beats a single average size.</p><p class="m"><a href="https://azure.microsoft.com/pricing/calculator/" target="_blank" rel="noopener">Azure pricing calculator ↗</a></p></div>`;
+  renderBom(buildAzIaas(r));
+  lastPlan = '';
+}
+function copyText(text, toast, fallbackEl){
+  const done = m => { $(toast).textContent = m; setTimeout(() => $(toast).textContent = '', 2200); };
+  const fallback = () => { if (fallbackEl){ fallbackEl.focus(); fallbackEl.select(); } done('Press Ctrl+C'); };
+  try { navigator.clipboard.writeText(text).then(() => done('Copied'), fallback); } catch (e) { fallback(); }
+}
+$('copyPlan').addEventListener('click', () => copyText(lastPlan, 'planToast', $('exportText')));
+$('copyBom').addEventListener('click', () => {
+  const q = v => `"${String(v).replace(/"/g,'""')}"`;
+  const csv = ['Category,Item,Specification,Qty,Notes', ...lastBom.map(r => [r.cat, r.item, r.spec, r.qty, r.note].map(q).join(','))].join('\r\n');
+  copyText(csv, 'bomToast', null);
+});
+document.querySelectorAll('#torTabs [data-t]').forEach(t => t.addEventListener('click', () => {
+  torTab = t.dataset.t; document.querySelectorAll('#torTabs [data-t]').forEach(x => x.setAttribute('aria-selected', x === t)); update();
+}));
+$('copyTor').addEventListener('click', () => copyText(lastTor, 'torToast', null));
+$('copyShut').addEventListener('click', () => copyText(lastShut, 'shutToast', null));
+(() => {
+/* ---------- Import a cluster export (Test-S2DUpgradeReadiness.ps1) and suggest upgrades ---------- */
+let imported = null;
+const OS_DEF = ['2012R2', '2016', '2019', '2022', '2025'];
+const osOrder = () => window.S2D_OS_ORDER || OS_DEF;
+const osKey = v => String(v || '').replace(/\s+/g, '');
+const osRank = v => osOrder().indexOf(osKey(v));
+const osLbl = v => osKey(v) === '2012R2' ? '2012 R2' : osKey(v);
+function syncInputs(){
+  document.querySelectorAll('[data-k]').forEach(el => { const k = el.dataset.k; if (!(k in state)) return; if (el.hasAttribute('data-b')) el.checked = !!state[k]; else el.value = state[k]; });
+}
+function platKey(vendor, os){
+  const e = Object.entries(PLATFORMS).find(([k,p]) => !p.azure && p.vendor === vendor && p.os === os);
+  if (e) return e[0];
+  if (os === 'ws'){ const g = Object.entries(PLATFORMS).find(([k,p]) => !p.azure && p.vendor === 'generic'); return g ? g[0] : null; }
+  return null;
+}
+function applyState(over){
+  Object.assign(state, over);
+  renderPlatforms(); renderModels(); syncInputs(); update();
+}
+function trySize(over){
+  const keep = JSON.parse(JSON.stringify(state));
+  Object.assign(state, over);
+  let r = null;
+  try { r = sizeOnPrem(); } catch (e) { r = null; }
+  Object.keys(state).forEach(k => delete state[k]); Object.assign(state, keep);
+  return r && r.N ? r : null;
+}
+$('wlImportBtn').addEventListener('click', () => {
+  const msg = $('wlImportMsg');
+  try {
+    const o = JSON.parse($('wlImportText').value);
+    if (!o || o.source !== 's2d-cluster-export' || !o.workload) throw new Error('This is not a cluster export from Test-S2DUpgradeReadiness.ps1.');
+    const w = o.workload, c = o.current || {};
+    const num = (v, d) => (isFinite(+v) && +v > 0) ? +v : d;
+    const over = {
+      vms: Math.max(1, Math.round(num(w.vms, state.vms))), vcpu: Math.max(1, Math.ceil(num(w.vcpu, state.vcpu))),
+      ram: Math.max(1, Math.ceil(num(w.ram, state.ram))), disk: Math.max(1, Math.ceil(num(w.disk, state.disk))), model:'auto'
+    };
+    if (o.cluster) over.cluster = String(o.cluster);
+    if ([...document.querySelectorAll('#targetOS option')].some(op => op.value === String(c.targetOS))) over.targetOS = String(c.targetOS);
+    const pk = platKey(c.vendor, 'ws'); if (pk) over.platform = pk;
+    const VNAME = {hpe:'HPE', dell:'Dell', lenovo:'Lenovo', fujitsu:'Fujitsu', supermicro:'Supermicro', cisco:'Cisco UCS', xfusion:'xFusion/Huawei', inspur:'Inspur', gigabyte:'Gigabyte', qct:'QCT', asus:'ASUS', intel:'Intel'};
+    const inCatalogue = Object.values(PLATFORMS).some(p => !p.azure && p.vendor === c.vendor);
+    const vendorNote = inCatalogue ? '' : ` ${VNAME[c.vendor] || c.manufacturer || 'This vendor'} isn't in this sizer's catalogue, so replacement builds use generic x86 servers: match them to the vendor's equivalent model (same sockets, cores, memory channels and drive bays).`;
+    imported = o;
+    applyState(over);
+    renderCurrent();
+    msg.style.color = 'var(--ok)';
+    msg.textContent = `Applied from ${o.cluster}: ${state.vms} ${w.scope || 'VMs'}, averaging ${state.vcpu} vCPU, ${state.ram} GiB RAM and ${state.disk} GiB used disk${w.diskSource && w.diskSource !== 'vhdx' ? ' (disk estimated)' : ''}. Press Suggest upgrade for options.${vendorNote}`;
+  } catch (e) {
+    imported = null; $('upgPanel').hidden = true;
+    msg.style.color = 'var(--bad)';
+    msg.textContent = e instanceof SyntaxError ? 'The pasted text is not valid JSON. Copy it again from the readiness report or the -sizing.json file.' : e.message;
+  }
+});
+function renderCurrent(){
+  const o = imported, c = o.current || {}, w = o.workload || {}, p = o.plan || {};
+  $('upgPanel').hidden = false;
+  $('upgScope').textContent = `${o.cluster} · exported ${esc(o.generated || '')}`;
+  const over = c.maxOS && osRank(c.os) > osRank(c.maxOS);
+  $('upgCurrent').innerHTML = `
+    <span>Hardware <b>${c.nodes} × ${esc((c.manufacturer || '') + ' ' + (c.model || ''))}</b></span>
+    <span>CPU <b>${c.sockets} × ${esc((c.cpu || '').replace(/\(R\)|\(TM\)|CPU /g, '').replace(/\s+/g, ' '))}</b> (${c.coresPerNode} cores)</span>
+    <span>RAM <b>${n0(c.memoryGBPerNode)} GB</b> per node</span>
+    <span>OS <b>Windows Server ${esc(osLbl(c.os))}</b>${c.maxOS ? ` · vendor supports up to <b style="color:${over ? 'var(--bad)' : 'inherit'}">${esc(osLbl(c.maxOS))}</b>` : ''}</span>
+    <span>Pool <b>${n2(c.poolAllocatedTiB)} of ${n2(c.poolRawTiB)} TiB</b> · ${p.capCount} × ${p.capTB} TB ${esc(p.media)}${p.cacheCount ? ` + ${p.cacheCount} × ${p.cacheTB} TB cache` : ''} per node</span>
+    <span>Workload <b>${w.vms} VMs</b> · ${w.totalVcpu} vCPU · ${n0(w.totalRamGB)} GiB · ${n0(w.totalUsedGB)} GiB used · ${w.currentRatio}:1 today</span>`;
+  $('upgCards').innerHTML = '';
+  $('upgNote').textContent = 'Press Suggest upgrade to compare staying on this hardware with replacement builds.';
+}
+function fitVMs(r){
+  const perUsable = state.disk/1024/(1 - Math.min(0.9, state.freeTarget/100));
+  return Math.floor(Math.min(r.vcpuCap/state.vcpu, r.ramCap/state.ram, r.usableTiB/perUsable));
+}
+function migrateSteps(o, tgt, azureLocal){
+  const c = o.current || {}, w = o.workload || {}, local = (w.vmList || []).filter(v => !v.clustered).map(v => v.name);
+  const steps = [
+    `Order the build (Use this build → BOM below) and rack and cable it alongside ${esc(o.cluster)}.`,
+    azureLocal
+      ? 'Deploy Azure Local from the Azure portal: register the nodes with Azure Arc, run the deployment validation, and add a cloud witness.'
+      : `Install Windows Server ${tgt} Datacenter on each node with the vendor's firmware and driver baseline, then Test-Cluster, New-Cluster, Enable-ClusterS2D and a cloud or file share witness.`,
+    'Create the volumes: Send to S2D Space Planner below, then run its Pre-check, Create and Test scripts.',
+    azureLocal
+      ? 'Move the VMs with Azure Migrate (Hyper-V to Azure Local), one group at a time.'
+      : `Move the VMs while running: set up Kerberos constrained delegation between the old and new hosts, then Move-VM -IncludeStorage to a CSV on the new cluster and Add-ClusterVirtualMachineRole there. ${/AMD|EPYC/i.test(c.cpu || '') ? '' : 'Moving from older Xeon to a newer Xeon needs processor compatibility mode turned on per VM (VM off); moving to AMD EPYC needs a short shutdown per VM instead.'}`,
+    'After each move: Update-VMVersion (one-way), check backups, monitoring and DNS, then retire the old copy.',
+    `Decommission ${esc(o.cluster)}: evict the nodes, remove the cluster name object and wipe the drives.`
+  ];
+  if (local.length) steps.splice(4, 0, `VMs on local disks, not S2D (${esc(local.join(', '))}): move them separately. For a domain controller, promote a new DC on the new cluster and demote the old one.`);
+  return steps;
+}
+function buildCard(t){
+  return `<div class="upg${t.rec ? ' rec' : ''}${t.wide ? ' wide' : ''}">
+    <h3>${t.title}${t.tags.map(g => `<span class="utag ${g[0]}">${g[1]}</span>`).join('')}</h3>
+    ${t.why ? `<p class="why">${t.why}</p>` : ''}
+    ${t.dl ? `<dl>${t.dl.map(r => `<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join('')}</dl>` : ''}
+    ${t.html || ''}
+    ${t.steps ? `<div class="eyebrow">Upgrade path</div><ol>${t.steps.map(s => `<li>${s}</li>`).join('')}</ol>` : ''}
+    ${t.act ? `<div class="acts"><button class="btn${t.rec ? ' primary' : ''}" type="button" data-use="${t.id}">Use this build</button></div>` : ''}
+  </div>`;
+}
+let upgOptions = {};
+$('upgBtn').addEventListener('click', () => {
+  if (!imported) return;
+  const o = imported, c = o.current || {}, w = o.workload || {};
+  const tgt = state.targetOS, cards = [];
+  upgOptions = {};
+  const blockers = (c.blockers || []).filter(b => !/^Vendor support/.test(b.check));
+  const fixFirst = blockers.length ? [`Fix first: ${blockers.map(b => esc(b.check) + (b.node && b.node !== 'Cluster' ? ` (${esc(b.node)})` : '')).join('; ')}.`] : [];
+
+  // A. keep the hardware, upgrade the OS in place
+  const hops = osOrder().slice(Math.max(0, osRank(c.os) + 1), osRank(tgt) + 1);
+  const beyond = c.maxOS && osRank(c.os) > osRank(c.maxOS), unsupported = c.maxOS && osRank(tgt) > osRank(c.maxOS);
+  const inPlace = {title:`Keep the ${esc(c.model || 'current servers')}, upgrade in place`, tags:[], steps:[], dl:null, act:false};
+  if (!hops.length) { inPlace.tags.push(['ok', 'Already on ' + osLbl(tgt)]); inPlace.why = `The cluster already runs Windows Server ${osLbl(c.os)}.`; }
+  else if (unsupported) {
+    inPlace.tags.push(['bad', 'Not supported']);
+    inPlace.why = `${esc(c.supportNote || '')} ${beyond ? `The cluster is already on Windows Server ${osLbl(c.os)}, beyond that support. Don't take it further: keep it stable and replace the hardware.` : `Windows Server ${osLbl(tgt)} would leave it unsupported.`}`;
+  } else { inPlace.tags.push(['warn', 'Supported, check vendor list']); inPlace.why = esc(c.supportNote || 'Confirm the model, NICs, HBA and drives on the vendor matrix for the target OS.'); }
+  if (hops.length){
+    inPlace.steps = [...fixFirst,
+      ...hops.map(v => `Rolling upgrade to Windows Server ${osLbl(v)}: one node at a time, drain, upgrade in place, rejoin, then wait until storage is IN SYNC (Show-S2DSpaceAndSync.ps1) before the next node.`),
+      'After the last node: Update-ClusterFunctionalLevel, then Update-StoragePool.',
+      ...(hops.includes('2025') ? ['Before 2025: switch live migration to Kerberos (Credential Guard blocks CredSSP) and make sure the witness accepts SMB signing.'] : [])];
+    if (unsupported) inPlace.steps.unshift('<b>Not recommended:</b> listed only so you can see what it would involve.');
+  } else inPlace.steps = fixFirst.length ? fixFirst : ['Nothing to do for the OS.'];
+  cards.push(inPlace);
+
+  // Replacement builds across every manufacturer in the catalogue, sized by this tool
+  const VN = {hpe:'HPE', dell:'Dell', lenovo:'Lenovo', fujitsu:'Fujitsu', generic:'Generic x86'};
+  const plats = Object.entries(PLATFORMS).filter(([k,p]) => !p.azure && p.models);
+  const home = plats.some(([k,p]) => p.vendor === c.vendor && p.vendor !== 'generic') ? c.vendor : 'generic';
+  const wsKey = v => (plats.find(([k,p]) => p.vendor === v && p.os === 'ws') || [])[0];
+  const base = {model:'auto', legacy:false, targetOS:tgt};
+  const tries = [], homeKey = wsKey(home), hn = VN[home] || home;
+  if (homeKey){
+    tries.push({grp:'Your manufacturer', id:'like', label:`${hn}: like-for-like, ${c.nodes} nodes`, over:{...base, platform:homeKey, nodesMode:'fixed', nodesFixed:c.nodes}, fb:{nodesMode:'auto'}});
+    tries.push({grp:'Your manufacturer', id:'auto', label:`${hn}: fewest nodes`, over:{...base, platform:homeKey, nodesMode:'auto'}});
+    tries.push({grp:'Your manufacturer', id:'eff', label:`${hn}: best utilisation`, over:{...base, platform:homeKey, nodesMode:'efficient'}});
+  }
+  plats.filter(([k,p]) => p.os === 'ws' && p.vendor !== home && p.vendor !== 'generic').forEach(([k,p]) =>
+    tries.push({grp:'Other manufacturers', id:'ws-' + p.vendor, label:`${VN[p.vendor] || p.label}: ${c.nodes} nodes`, over:{...base, platform:k, nodesMode:'fixed', nodesFixed:c.nodes}, fb:{nodesMode:'auto'}}));
+  plats.filter(([k,p]) => p.os === 'al').sort((a,b) => (b[1].vendor === home) - (a[1].vendor === home)).forEach(([k,p]) =>
+    tries.push({grp:'Azure Local', id:'al-' + p.vendor, label:p.label, over:{...base, platform:k, nodesMode:'auto'}, azureLocal:true}));
+  const seen = new Set(), rows = [], sized = Math.ceil(state.vms*(1 + state.growth/100));
+  let recSet = false;
+  tries.forEach(t => {
+    let over = t.over, r = trySize(over);
+    if (!r && t.fb){ over = {...over, ...t.fb}; r = trySize(over); }
+    if (!r){ rows.push({t, r:null}); return; }
+    const key = `${over.platform}|${r.N}|${r.m.id}|${r.cps}|${r.dimm.total}|${r.dr.d}|${r.dr.S}`;
+    if (seen.has(key)) return; seen.add(key);
+    upgOptions[t.id] = over;
+    const fit = fitVMs(r), tags = [];
+    if (r.cpuShort) tags.push(['bad', 'CPU short']); else if (fit < sized) tags.push(['warn', 'Tight with growth']);
+    if (over.nodesMode !== t.over.nodesMode && r.N !== c.nodes) tags.push(['info', `needs ${r.N} nodes`]);
+    const rec = !recSet && !t.azureLocal && !r.cpuShort && fit >= sized;
+    if (rec){ recSet = true; tags.unshift(['ok', 'Suggested']); }
+    rows.push({t, r, fit, tags, rec});
+  });
+  let tbl = '', grp = '';
+  rows.forEach(x => {
+    if (x.t.grp !== grp){ grp = x.t.grp; tbl += `<tr class="g"><td colspan="7">${esc(grp)}</td></tr>`; }
+    if (!x.r){ tbl += `<tr class="nofit"><td>${esc(x.t.label)}</td><td colspan="6">No configuration fits with the current settings</td></tr>`; return; }
+    const r = x.r;
+    tbl += `<tr${x.rec ? ' class="rec"' : ''}><td><b>${esc(x.t.label)}</b>${x.tags.map(g => ` <span class="utag ${g[0]}">${g[1]}</span>`).join('')}</td>`
+      + `<td>${r.N} × ${esc(r.m.name)}<span class="m">${RES[r.res].label} · ${r.media === 'HDD' ? 'hybrid' : 'all-' + r.media}</span></td>`
+      + `<td class="n">${r.m.sockets} × ${r.cps}c = ${r.coresNode}<span class="m">now ${c.coresPerNode}</span></td>`
+      + `<td class="n">${n0(r.dimm.total)} GB<span class="m">now ${n0(c.memoryGBPerNode)}</span></td>`
+      + `<td class="n">${n2(r.usableTiB)} TiB<span class="m">${r.dr.d} × ${r.dr.S} TB / node</span></td>`
+      + `<td class="n">~${n0(x.fit)} VMs<span class="m">need ${sized}</span></td>`
+      + `<td><button class="btn${x.rec ? ' primary' : ''}" type="button" data-use="${x.t.id}">Use this build</button></td></tr>`;
+  });
+  const fitted = rows.filter(x => x.r);
+  cards.push({title:'Replacement options by manufacturer', wide:true, tags:[], why:`Every row is sized by this tool for the imported workload (${state.vms} VMs, ${sized} with ${state.growth}% growth) at N+${state.F}, on hardware supported for Windows Server ${osLbl(tgt)}. Use this build loads a row into the sizer below for the full BOM, network, power and rack design.`,
+    html:`<div class="tw"><table class="upg-tbl"><thead><tr><th>Option</th><th>Build</th><th class="n">CPU / node</th><th class="n">RAM / node</th><th class="n">Usable</th><th class="n">Holds</th><th></th></tr></thead><tbody>${tbl}</tbody></table></div>`});
+  cards.push({title:`Upgrade path: replace with Windows Server ${osLbl(tgt)}`, tags:[], steps:migrateSteps(o, osLbl(tgt), false)});
+  if (rows.some(x => x.t.azureLocal && x.r)) cards.push({title:'Upgrade path: replace with Azure Local', tags:[], steps:migrateSteps(o, osLbl(tgt), true)});
+  $('upgNote').textContent = fitted.length
+    ? `Compared ${fitted.length} replacement builds from ${new Set(fitted.map(x => PLATFORMS[upgOptions[x.t.id].platform].vendor)).size} manufacturers. Change the workload or settings below and press Suggest upgrade again.`
+    : 'No replacement build fits with the current settings. Try another media or resiliency below.';
+  $('upgCards').innerHTML = cards.map(buildCard).join('');
+  $('upgCards').querySelectorAll('[data-use]').forEach(b => b.addEventListener('click', () => {
+    const over = upgOptions[b.dataset.use]; if (!over) return;
+    applyState(over);
+    const h = $('headline'); if (h && h.scrollIntoView) h.scrollIntoView({behavior:'smooth', block:'start'});
+  }));
+});
+
+})();
+
+renderPlatforms(); renderModels(); bind(); update();
+/* ---------- Shared catalogue (s2d-catalogue.json, published next to this page) ---------- */
+(async () => {
+  const show = t => {
+    let el = document.getElementById('catInfo');
+    if (!el){ el = document.createElement('div'); el.id = 'catInfo'; el.style.cssText = 'font-size:12px;color:var(--muted);margin-top:4px';
+      const h = document.querySelector('header.top h1'); if (h) h.insertAdjacentElement('afterend', el); else document.body.prepend(el); }
+    el.textContent = t;
+  };
+  try {
+    let cat = null;
+    try { const res = await fetch('s2d-catalogue.json', {cache:'no-cache'}); if (res.ok) cat = await res.json(); } catch (e) { }
+    if (!cat) cat = window.S2D_CATALOGUE_INLINE;   // local copy: s2d-catalogue.js (browsers block fetch from file://)
+    if (!cat) throw new Error('no catalogue');
+    const M = cat.models || {};
+    const norm = m => { m.gen ||= 'current'; m.ddr ||= 'DDR5'; m.os ||= ['2019','2022','2025']; return m; };
+    const find = (pl, id) => ((PLATFORMS[pl] || {}).models || []).find(m => m.id === id);
+    (M.add || []).forEach(x => { const P = PLATFORMS[x.platform]; if (!P || !P.models || !x.model || !x.model.id) return;
+      const i = P.models.findIndex(m => m.id === x.model.id), m = norm({...x.model}); if (i >= 0) P.models[i] = m; else P.models.push(m); });
+    (M.retire || []).forEach(x => { const m = find(x.platform, x.id); if (m){ m.gen = x.gen || 'previous'; if (x.g) m.g = x.g; } });
+    (M.remove || []).forEach(x => { const P = PLATFORMS[x.platform]; if (P && P.models) P.models = P.models.filter(m => m.id !== x.id); });
+    (M.os || []).forEach(x => { const m = find(x.platform, x.id); if (m && Array.isArray(x.os)) m.os = x.os; });
+    const sel = document.getElementById('targetOS');
+    (cat.os || []).filter(o => o.s2d && Number(o.id) >= 2019).forEach(o => {
+      if (sel && ![...sel.options].some(op => op.value === o.id)){ const op = document.createElement('option'); op.value = o.id; op.textContent = o.name; sel.insertBefore(op, sel.firstChild); }
+    });
+    if (Array.isArray(cat.os) && cat.os.length) window.S2D_OS_ORDER = cat.os.map(o => o.id);
+    window.S2D_CATALOGUE = cat;
+    renderPlatforms(); renderModels(); update();
+    const n = (M.add || []).length + (M.retire || []).length + (M.remove || []).length + (M.os || []).length;
+    show(`Model and OS catalogue: updated ${cat.updated}${n ? ` · ${n} change${n === 1 ? '' : 's'} applied to the built-in list` : ''} · reviewed monthly`);
+  } catch (e) {
+    show('Model and OS catalogue: built-in list (s2d-catalogue.json not loaded)');
+  }
+})();
+</script>
+
+</body></html>

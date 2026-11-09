@@ -1,0 +1,1263 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>S2D Space Planner</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: inputs on the left, a sticky pool ledger on the right; generated scripts span the full width below */
+:root{
+  --bg:#EDF1F0; --surface:#FFFFFF; --sunk:#E2E8E6; --ink:#14201C; --muted:#56655F; --line:#C9D3CF;
+  --accent:#1D5DBE; --accent-ink:#FFFFFF; --focus:#1D5DBE;
+  --ok:#1B7646; --warn:#9A5D06; --bad:#B0261E;
+  --ok-bg:#E1F1E8; --warn-bg:#F8EEDB; --bad-bg:#F8E2E0; --info-bg:#E3EAF6;
+  --r-mirror2:#4B8BDA; --r-mirror3:#22508F; --r-parity2:#6A55C2; --r-map:#178F80; --r-nested2:#C2427A; --r-nestedmap:#8A3FA6;
+  --reserve:#7D8A85; --headroom:#B5C0BC; --free:#E9EEEC;
+  --code-bg:#101916; --code-fg:#D5E1DC; --code-dim:#7F948C; --code-line:#24322D;
+  --f-display:"IBM Plex Sans Condensed","Arial Narrow",system-ui,sans-serif;
+  --f-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Consolas,"Courier New",monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0E1412; --surface:#161F1C; --sunk:#1D2824; --ink:#E2EBE7; --muted:#93A39D; --line:#2B3934;
+  --accent:#6EA1EE; --accent-ink:#0B1220; --focus:#8DB6F3;
+  --ok:#52C48C; --warn:#E3A647; --bad:#F27A6F;
+  --ok-bg:#16301F; --warn-bg:#33270F; --bad-bg:#3A1A17; --info-bg:#182438;
+  --r-mirror2:#6BA3EA; --r-mirror3:#4A79C4; --r-parity2:#9584E0; --r-map:#3FB8A7; --r-nested2:#E06B9C; --r-nestedmap:#B06BCB;
+  --reserve:#6B7A74; --headroom:#45534E; --free:#212C28;
+  --code-bg:#0A100E; --code-line:#1E2A26;
+  color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#0E1412; --surface:#161F1C; --sunk:#1D2824; --ink:#E2EBE7; --muted:#93A39D; --line:#2B3934;
+  --accent:#6EA1EE; --accent-ink:#0B1220; --focus:#8DB6F3;
+  --ok:#52C48C; --warn:#E3A647; --bad:#F27A6F;
+  --ok-bg:#16301F; --warn-bg:#33270F; --bad-bg:#3A1A17; --info-bg:#182438;
+  --r-mirror2:#6BA3EA; --r-mirror3:#4A79C4; --r-parity2:#9584E0; --r-map:#3FB8A7; --r-nested2:#E06B9C; --r-nestedmap:#B06BCB;
+  --reserve:#6B7A74; --headroom:#45534E; --free:#212C28;
+  --code-bg:#0A100E; --code-line:#1E2A26;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:14px;line-height:1.5;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 48px}
+.wrap{max-width:1280px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+header.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;border-bottom:2px solid var(--ink);padding-bottom:12px}
+h1{font-family:var(--f-display);font-weight:700;font-size:30px;letter-spacing:-.01em;margin:0;line-height:1.1;text-wrap:balance}
+h1 small{display:block;font-family:var(--f-mono);font-weight:400;font-size:12px;color:var(--muted);letter-spacing:.02em;margin-top:4px}
+.unitnote{font-family:var(--f-mono);font-size:12px;color:var(--muted);max-width:52ch}
+h2{font-family:var(--f-display);font-weight:600;font-size:17px;margin:0;letter-spacing:.01em}
+.eyebrow{font-family:var(--f-mono);font-size:11px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:20px;align-items:start}
+@media (max-width:980px){.grid{grid-template-columns:minmax(0,1fr)}}
+.col{display:flex;flex-direction:column;gap:20px;min-width:0}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:16px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.panel-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.field label,.th{font-size:12px;font-weight:500;color:var(--muted)}
+.field .hint{font-size:11.5px;color:var(--muted)}
+input,select{font:inherit;font-size:14px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:7px 8px;width:100%;min-width:0}
+input[type=number]{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+input:disabled{opacity:.4}
+.seg{display:flex;border:1px solid var(--line);border-radius:4px;overflow:hidden}
+.seg button{flex:1;font:inherit;font-size:13px;padding:7px 8px;background:var(--surface);color:var(--ink);border:0;border-right:1px solid var(--line);cursor:pointer}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--surface)}
+.btn{font:inherit;font-size:13px;font-weight:500;padding:7px 12px;border-radius:4px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--ink)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.ghost{border-color:transparent;color:var(--muted);padding:4px 8px}
+.btn.ghost:hover{color:var(--bad);border-color:transparent}
+.derived{font-family:var(--f-mono);font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums;display:flex;flex-wrap:wrap;gap:6px 18px}
+.derived b{color:var(--ink);font-weight:500}
+.tablewrap{overflow-x:auto;margin:0 -4px;padding:0 4px}
+table.vols{border-collapse:collapse;width:100%;min-width:900px}
+table.vols th{text-align:left;font-size:11px;font-weight:500;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:6px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+table.vols td{padding:6px;border-bottom:1px solid var(--line);vertical-align:middle}
+table.vols td.num{font-family:var(--f-mono);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;font-size:13px}
+table.vols th.num{text-align:right}
+table.vols tr.err td.num.fp{color:var(--bad)}
+.swatch{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.w-name{width:150px}.w-size{width:86px}.w-unit{width:72px}.w-res{width:230px}.w-mir{width:70px}.w-fs{width:84px}.w-prov{width:88px}
+/* ledger */
+.ledger{position:sticky;top:calc(env(safe-area-inset-top,0px) + 12px)}
+@media (max-width:980px){.ledger{position:static}}
+.status{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:4px;font-weight:600}
+.status.ok{background:var(--ok-bg);color:var(--ok)}.status.bad{background:var(--bad-bg);color:var(--bad)}.status.warn{background:var(--warn-bg);color:var(--warn)}
+.status .big{font-family:var(--f-mono);font-size:20px;font-variant-numeric:tabular-nums}
+.bar{display:flex;height:34px;border-radius:4px;overflow:hidden;background:var(--free);border:1px solid var(--line)}
+.bar span{display:block;height:100%;min-width:0;border-right:1px solid var(--surface)}
+.bar .reserve{background:repeating-linear-gradient(135deg,var(--reserve) 0 4px,transparent 4px 8px)}
+.bar .headroom{background:repeating-linear-gradient(45deg,var(--headroom) 0 3px,transparent 3px 7px)}
+.bar .over{background:repeating-linear-gradient(135deg,var(--bad) 0 4px,transparent 4px 8px)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--muted)}
+dl.rows{margin:0;display:grid;grid-template-columns:1fr auto;gap:0;font-variant-numeric:tabular-nums}
+dl.rows dt,dl.rows dd{margin:0;padding:6px 0;border-bottom:1px dashed var(--line)}
+dl.rows dd{font-family:var(--f-mono);text-align:right;font-size:13px}
+dl.rows dt{font-size:13px}
+dl.rows .tot{font-weight:600;border-bottom:1px solid var(--ink)}
+dl.rows dd .sub{display:block;font-size:11px;color:var(--muted)}
+.fits{display:flex;flex-direction:column;gap:2px}
+.fits div{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:3px 0}
+.fits div span:last-child{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+.fits div.na{color:var(--muted)}
+ul.notes{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+ul.notes li{font-size:12.5px;padding:7px 10px;border-radius:4px;border-left:3px solid}
+ul.notes li.bad{background:var(--bad-bg);border-color:var(--bad)}
+ul.notes li.warn{background:var(--warn-bg);border-color:var(--warn)}
+ul.notes li.info{background:var(--info-bg);border-color:var(--accent)}
+ul.notes li b{font-family:var(--f-mono);font-weight:500}
+/* scripts */
+.tabs{display:flex;gap:0;border-bottom:1px solid var(--line);overflow-x:auto}
+.tabs button{font:inherit;font-size:13px;font-weight:500;padding:9px 14px;background:none;border:0;border-bottom:2px solid transparent;color:var(--muted);cursor:pointer;white-space:nowrap}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--accent)}
+.scriptbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.scriptbar .fname{font-family:var(--f-mono);font-size:13px}
+.scriptbar .desc{font-size:12.5px;color:var(--muted);max-width:80ch}
+pre.code{margin:0;background:var(--code-bg);color:var(--code-fg);font-family:var(--f-mono);font-size:12.5px;line-height:1.55;padding:14px 16px;border-radius:4px;overflow:auto;max-height:620px;tab-size:4}
+pre.code .c{color:var(--code-dim)}
+.toast{font-size:12px;color:var(--ok);min-width:60px}
+footer{font-size:12px;color:var(--muted);max-width:90ch}
+.sibling{font-family:var(--f-mono);font-size:12.5px;border:1px solid var(--line);border-radius:4px;padding:6px 10px;background:var(--surface);text-decoration:none;color:var(--ink)}
+.sibling:hover{border-color:var(--accent)}
+details.imp summary{display:flex;justify-content:space-between;align-items:baseline;gap:10px;cursor:pointer;list-style:none}
+details.imp summary::-webkit-details-marker{display:none}
+details.imp summary h2::before{content:'▸ ';color:var(--muted)}
+details.imp[open] summary h2::before{content:'▾ '}
+details.imp:not([open]){gap:0}
+textarea{font:12px var(--f-mono);color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:8px;width:100%;resize:vertical}
+textarea:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+@media (prefers-reduced-motion:no-preference){.bar span{transition:flex-basis .25s ease}}
+/* topology diagram */
+.diagwrap{overflow-x:auto;border:1px solid var(--line);border-radius:4px;background:var(--sunk)}
+.diagwrap svg{display:block;max-width:none;margin:0 auto}
+.pl-node.row{flex-direction:row;flex-wrap:wrap;align-items:center;max-width:260px}
+.pl-node.row .pl-n{width:100%}
+.d-box{fill:var(--surface);stroke:var(--line);stroke-width:1}
+.d-box.bad{stroke:var(--bad);stroke-dasharray:4 3}
+.d-node{fill:var(--surface);stroke:var(--ink);stroke-width:1.5}
+.d-sw{fill:var(--ink)}
+.d-swt{fill:var(--surface);font:600 12px var(--f-display)}
+.d-sws{fill:var(--surface);opacity:.75;font:10.5px var(--f-mono)}
+.d-t{fill:var(--ink);font:600 13px var(--f-display)}
+.d-s{fill:var(--muted);font:10.5px var(--f-mono)}
+.d-l{fill:var(--muted);font:500 10px var(--f-body);letter-spacing:.06em;text-transform:uppercase}
+.d-hba{fill:var(--info-bg);stroke:var(--accent)}
+.d-boot{fill:var(--sunk);stroke:var(--line)}
+.d-drive{fill:var(--free);stroke:var(--muted);stroke-width:1}
+.d-drive.over{stroke:var(--bad);stroke-width:1.5}
+.d-cache{fill:var(--info-bg);stroke:var(--accent)}
+.d-chip{fill:none;stroke:var(--muted)}
+.d-line{stroke:var(--muted);fill:none;stroke-width:1.4}
+.d-dash{stroke-dasharray:4 3}
+.d-rdma{stroke:var(--accent);fill:none;stroke-width:2}
+.d-pm{fill:var(--muted)}
+.d-pr{fill:var(--accent)}
+.d-lbl{fill:var(--accent);font:500 10.5px var(--f-mono)}
+.hatchR{fill:var(--reserve)}.hatchH{fill:var(--headroom)}
+.pl{display:flex;flex-direction:column}
+.pl-row{display:grid;grid-template-columns:240px minmax(0,1fr);gap:12px;align-items:start;padding:12px 0;border-top:1px solid var(--line)}
+@media (max-width:720px){.pl-row{grid-template-columns:minmax(0,1fr)}}
+.pl-row h3{font-family:var(--f-display);font-size:14px;font-weight:600;margin:0 0 2px}
+.pl-row p{margin:0;font-size:12.5px;color:var(--muted)}
+.pl-tier{display:flex;flex-direction:column;gap:6px;min-width:0}
+.pl-tier + .pl-tier{margin-top:8px}
+.pl-cap{font:500 11px var(--f-mono);color:var(--muted)}
+.pl-nodes{display:flex;flex-wrap:wrap;gap:6px}
+.pl-node{border:1px solid var(--line);border-radius:4px;padding:6px;display:flex;flex-direction:column;gap:4px;min-width:74px;background:var(--surface)}
+.pl-n{font:500 11px var(--f-mono);color:var(--muted)}
+.tile{font:500 11px var(--f-mono);padding:2px 6px;border-radius:3px;white-space:nowrap;line-height:1.4}
+.tile.d{background:var(--c);color:var(--surface)}
+.tile.p{border:1.5px solid var(--c);color:var(--ink);padding:1px 5px}
+.tile.e{color:var(--muted)}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <h1>S2D Space Planner<small>Storage Spaces Direct · pool, reserve &amp; nested resiliency sizing → PowerShell</small></h1>
+    <div style="display:flex;flex-direction:column;gap:8px;align-items:flex-end"><a class="sibling" href="s2d-server-sizer.html" target="_blank" rel="noopener">Open S2D Server Sizer ↗</a>
+    <div class="unitnote" style="text-align:right">Drive sizes in vendor TB (10¹²). Volume sizes and results in TiB/GiB (2⁴⁰/2³⁰), which is what Windows and PowerShell's <code>TB</code>/<code>GB</code> suffixes report.</div></div>
+  </header>
+
+  <div class="grid">
+    <div class="col">
+      <details class="panel imp" id="importBox">
+        <summary><h2>Import from Server Sizer or a cluster</h2><span class="eyebrow">paste copied plan or cluster export</span></summary>
+        <textarea id="importText" rows="4" placeholder="Paste the plan from S2D Server Sizer (Send to S2D Space Planner → Copy plan), or the export from Test-S2DUpgradeReadiness.ps1 (report → Export to S2D Space Planner and Server Sizer → Copy export, or the -sizing.json file)" aria-label="Plan from Server Sizer or cluster export"></textarea>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn primary" type="button" id="importBtn">Apply plan</button><span id="importMsg" style="font-size:12.5px"></span></div>
+      </details>
+
+      <section class="panel">
+        <div class="panel-head"><h2>Cluster &amp; drives</h2><span class="eyebrow">per node</span></div>
+        <div class="fields">
+          <div class="field"><label for="cluster">Cluster name</label><input id="cluster" data-k="cluster"></div>
+          <div class="field"><label for="os">Target OS</label>
+            <select id="os" data-k="os">
+              <option value="2019">Windows Server 2019</option>
+              <option value="2022">Windows Server 2022</option>
+              <option value="2025">Windows Server 2025 / Azure Local</option>
+            </select></div>
+          <div class="field"><label for="nodes">Nodes</label><input id="nodes" type="number" min="2" max="16" step="1" data-k="nodes" data-n></div>
+          <div class="field"><label for="media">Capacity media</label>
+            <select id="media" data-k="media"><option>HDD</option><option>SSD</option><option>NVMe</option></select></div>
+          <div class="field"><label for="capCount">Capacity drives</label><input id="capCount" type="number" min="1" max="64" step="1" data-k="capCount" data-n></div>
+          <div class="field"><label for="capTB">Capacity drive size (TB)</label><input id="capTB" type="number" min="0.1" step="0.01" data-k="capTB" data-n></div>
+          <div class="field"><label for="cacheCount">Cache drives</label><input id="cacheCount" type="number" min="0" max="16" step="1" data-k="cacheCount" data-n><span class="hint">Not counted in pool capacity</span></div>
+          <div class="field"><label for="cacheTB">Cache drive size (TB)</label><input id="cacheTB" type="number" min="0" step="0.01" data-k="cacheTB" data-n></div>
+        </div>
+        <div class="derived" id="driveDerived"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><h2>Reserve &amp; headroom</h2><span class="eyebrow">unallocated pool space</span></div>
+        <div class="fields">
+          <div class="field" style="grid-column:span 2;min-width:0"><span class="th" id="rmLabel">Reserve method</span>
+            <div class="seg" role="group" aria-labelledby="rmLabel" id="reserveSeg">
+              <button type="button" data-rm="auto">Recommended</button>
+              <button type="button" data-rm="drives">Drive count</button>
+              <button type="button" data-rm="custom">Custom TiB</button>
+            </div>
+            <span class="hint">Recommended = one capacity drive per node, up to four drives, left unallocated for in-place repair.</span></div>
+          <div class="field"><label for="reserveDrives">Reserve drives</label><input id="reserveDrives" type="number" min="0" max="16" step="1" data-k="reserveDrives" data-n></div>
+          <div class="field"><label for="reserveTiB">Reserve (TiB)</label><input id="reserveTiB" type="number" min="0" step="0.5" data-k="reserveTiB" data-n></div>
+          <div class="field"><label for="headroom">Extra headroom (% raw)</label><input id="headroom" type="number" min="0" max="50" step="1" data-k="headroom" data-n><span class="hint">Growth buffer on top of the reserve</span></div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><h2>Volumes</h2><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span id="fillMsg" style="font-size:12px;color:var(--muted)"></span><button class="btn" type="button" id="fillVol" title="Grow every volume in proportion to use the unallocated space, keeping 1% slack for pool metadata">Fill free space</button><button class="btn" type="button" id="addVol">Add volume</button></div></div>
+        <div class="tablewrap">
+          <table class="vols">
+            <thead><tr>
+              <th>Name</th><th>Usable size</th><th>Unit</th><th>Resiliency</th><th title="Mirror tier share for mirror-accelerated parity">Mirror %</th><th>File system</th><th>Provisioning</th><th class="num">Efficiency</th><th class="num">Pool footprint</th><th></th>
+            </tr></thead>
+            <tbody id="volBody"></tbody>
+          </table>
+        </div>
+        <div class="derived" id="volDerived"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><h2>Network &amp; cluster services</h2><span class="eyebrow">per node</span></div>
+        <div class="fields">
+          <div class="field"><label for="storageTopo">Storage network</label>
+            <select id="storageTopo" data-k="storageTopo"><option value="switchless">Switchless (direct connect)</option><option value="switched">Switched</option></select></div>
+          <div class="field"><label for="rdmaPorts">RDMA storage ports</label><input id="rdmaPorts" type="number" min="0" max="8" step="1" data-k="rdmaPorts" data-n></div>
+          <div class="field"><label for="rdmaSpeed">Storage link speed</label>
+            <select id="rdmaSpeed" data-k="rdmaSpeed" data-n><option value="10">10 GbE</option><option value="25">25 GbE</option><option value="40">40 GbE</option><option value="100">100 GbE</option></select></div>
+          <div class="field"><label for="rdmaProto">RDMA protocol</label>
+            <select id="rdmaProto" data-k="rdmaProto"><option>iWARP</option><option>RoCEv2</option></select></div>
+          <div class="field"><label for="mgmtPorts">Management/compute ports</label><input id="mgmtPorts" type="number" min="1" max="8" step="1" data-k="mgmtPorts" data-n></div>
+          <div class="field"><label for="witness">Cluster witness</label>
+            <select id="witness" data-k="witness"><option value="Cloud">Cloud witness (Azure)</option><option value="FileShare">File share witness</option><option value="USB">USB witness (router)</option><option value="None">None</option></select></div>
+          <div class="field"><label for="boot">Boot device</label>
+            <select id="boot" data-k="boot"><option value="mirror">2× M.2 mirrored (BOSS)</option><option value="single">Single drive</option></select></div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><h2>Script settings</h2></div>
+        <div class="fields">
+          <div class="field"><label for="poolName">Pool name filter</label><input id="poolName" data-k="poolName"></div>
+          <div class="field"><label for="logPath">Log / report folder</label><input id="logPath" data-k="logPath"></div>
+          <div class="field"><label for="ioMB">I/O test file (MiB)</label><input id="ioMB" type="number" min="0" max="16384" step="64" data-k="ioMB" data-n><span class="hint">0 disables the write/verify test</span></div>
+        </div>
+      </section>
+    </div>
+
+    <aside class="col ledger">
+      <section class="panel" aria-live="polite">
+        <div class="panel-head"><h2>Pool ledger</h2><span class="eyebrow" id="ledgerScope"></span></div>
+        <div id="status" class="status"></div>
+        <div class="bar" id="bar"></div>
+        <div class="legend" id="legend"></div>
+        <dl class="rows" id="rows"></dl>
+        <div>
+          <div class="eyebrow" style="margin-bottom:6px">Remaining space would hold</div>
+          <div class="fits" id="fits"></div>
+        </div>
+        <ul class="notes" id="notes"></ul>
+      </section>
+    </aside>
+  </div>
+
+  <section class="panel">
+    <div class="panel-head"><h2>Cluster topology</h2><span class="eyebrow" id="topoScope"></span></div>
+    <div class="diagwrap" id="diagram"></div>
+    <div class="legend" id="diagLegend"></div>
+    <div>
+      <h2 style="margin-bottom:4px">Data placement</h2>
+      <p style="margin:0 0 4px;font-size:12.5px;color:var(--muted)">How one slab of each volume type is written. S2D spreads slabs evenly, so every drive fills at the same rate, as the drive fill above shows.</p>
+      <div class="pl" id="placement"></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>Generated PowerShell</h2><span class="eyebrow">run elevated on a cluster node</span></div>
+    <div class="tabs" role="tablist" id="tabs">
+      <button role="tab" type="button" data-tab="pre" aria-selected="true">1 · Pre-check</button>
+      <button role="tab" type="button" data-tab="create" aria-selected="false">2 · Create</button>
+      <button role="tab" type="button" data-tab="test" aria-selected="false">3 · Test</button>
+    </div>
+    <div class="scriptbar">
+      <div><div class="fname" id="fname"></div><div class="desc" id="fdesc"></div></div>
+      <div style="display:flex;align-items:center;gap:10px"><span class="toast" id="toast" role="status"></span><button class="btn primary" type="button" id="copy">Copy script</button></div>
+    </div>
+    <pre class="code" id="code" tabindex="0"></pre>
+  </section>
+
+  <footer>Efficiencies follow Microsoft's published Storage Spaces Direct figures: dual parity scales with node count and media (RS 2+2 → RS 4+2 → RS 6+2 / LRC); nested mirror-accelerated parity uses single parity inside each server (up to 6+1) mirrored across the two servers. The pool loses a small amount to metadata, so treat a plan within ~1% of the limit as full. The example plan is sample data.</footer>
+</div>
+
+<script>
+const TiB = 2**40, GiB = 2**30, TB = 1e12;
+const RES = {
+  mirror2:  {label:'Two-way mirror', min:2, max:16},
+  mirror3:  {label:'Three-way mirror', min:3, max:16},
+  parity2:  {label:'Dual parity', min:4, max:16},
+  map:      {label:'Mirror-accelerated parity', min:4, max:16, tiered:true, usesMirror:true},
+  nested2:  {label:'Nested two-way mirror', min:2, max:2, tiered:true, nested:true},
+  nestedmap:{label:'Nested mirror-accelerated parity', min:2, max:2, tiered:true, nested:true, usesMirror:true}
+};
+const state = {
+  cluster:'HCI-CL01', os:'2022', nodes:2, media:'SSD', capCount:6, capTB:7.68, cacheCount:0, cacheTB:0,
+  reserveMode:'auto', reserveDrives:2, reserveTiB:14, headroom:0,
+  storageTopo:'switchless', rdmaPorts:2, rdmaSpeed:25, rdmaProto:'iWARP', mgmtPorts:2, witness:'Cloud', boot:'mirror',
+  poolName:'S2D*', logPath:'C:\\Temp\\S2DPlan', ioMB:256,
+  volumes:[
+    {name:'NMirror-VM01', size:6,   unit:'TiB', res:'nested2',   mirror:20, fs:'ReFS', prov:'Fixed'},
+    {name:'NMirror-VM02', size:6,   unit:'TiB', res:'nested2',   mirror:20, fs:'ReFS', prov:'Fixed'},
+    {name:'NMAP-Data01',  size:3.5, unit:'TiB', res:'nestedmap', mirror:20, fs:'ReFS', prov:'Fixed'},
+    {name:'NMAP-Data02',  size:3.5, unit:'TiB', res:'nestedmap', mirror:20, fs:'ReFS', prov:'Fixed'}
+  ]
+};
+let tab = 'pre';
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const tib = b => (b/TiB).toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2}) + ' TiB';
+const pct = e => (e*100).toFixed(1) + '%';
+const mediaType = () => state.media === 'HDD' ? 'HDD' : 'SSD';
+
+function dualParity(nodes, allFlash){
+  if (nodes < 4) return null;
+  if (allFlash){
+    if (nodes <= 6) return {eff:2/4, scheme:'RS 2+2'};
+    if (nodes <= 8) return {eff:4/6, scheme:'RS 4+2'};
+    if (nodes <= 15) return {eff:6/8, scheme:'RS 6+2'};
+    return {eff:12/15, scheme:'LRC (12,2,1)'};
+  }
+  if (nodes <= 6) return {eff:2/4, scheme:'RS 2+2'};
+  if (nodes <= 11) return {eff:4/6, scheme:'RS 4+2'};
+  return {eff:8/11, scheme:'LRC (8,2,1)'};
+}
+function nestedParityEff(capCount){ const n = Math.max(2, Math.min(capCount, 7)); return ((n-1)/n)/2; }
+
+/* Returns sizing for one volume: bytes, footprint, efficiency, tier split */
+function sizeVolume(v){
+  const s = state, allFlash = s.media !== 'HDD';
+  const sizeB = Math.max(0, Math.round((Number(v.size)||0) * (v.unit==='TiB'?1024:1))) * GiB;
+  const r = RES[v.res], out = {sizeB, eff:null, footB:NaN, tiers:[], scheme:''};
+  const m = Math.min(0.9, Math.max(0.05, (Number(v.mirror)||20)/100));
+  const mirB = Math.round(sizeB*m/GiB)*GiB, parB = sizeB - mirB, M = mediaType();
+  switch (v.res){
+    case 'mirror2': out.eff = 1/2; break;
+    case 'mirror3': out.eff = 1/3; break;
+    case 'parity2': { const p = dualParity(s.nodes, allFlash); if (p){ out.eff = p.eff; out.scheme = p.scheme; } break; }
+    case 'nested2': out.eff = 1/4; out.tiers = [{name:'NestedMirrorOn'+M, bytes:sizeB, copies:4, red:null}]; break;
+    case 'map': {
+      const p = dualParity(s.nodes, allFlash); if (!p) break;
+      out.scheme = '3W mirror + ' + p.scheme;
+      out.footB = mirB*3 + parB/p.eff; out.eff = sizeB/out.footB;
+      out.tiers = [{name:'S2DPlan-MirrorOn'+M, bytes:mirB, copies:3, red:2},{name:'S2DPlan-ParityOn'+M, bytes:parB, copies:null, red:2}];
+      return out;
+    }
+    case 'nestedmap': {
+      const pe = nestedParityEff(s.capCount);
+      out.footB = mirB*4 + parB/pe; out.eff = sizeB/out.footB;
+      out.tiers = [{name:'NestedMirrorOn'+M, bytes:mirB, copies:4, red:null},{name:'NestedParityOn'+M, bytes:parB, copies:2, red:1}];
+      return out;
+    }
+  }
+  if (out.eff) out.footB = sizeB/out.eff;
+  return out;
+}
+
+function calc(){
+  const s = state, notes = [];
+  const driveB = s.capTB*TB, rawB = s.nodes*s.capCount*driveB, recDrives = Math.min(s.nodes, 4);
+  let reserveB = s.reserveMode==='auto' ? recDrives*driveB : s.reserveMode==='drives' ? s.reserveDrives*driveB : s.reserveTiB*TiB;
+  const headB = rawB*(s.headroom||0)/100, availB = rawB - reserveB - headB;
+  const names = new Map();
+  const vols = s.volumes.map((v,i) => {
+    const z = sizeVolume(v), r = RES[v.res], tag = `<b>${esc(v.name||'(unnamed)')}</b>`;
+    z.err = false;
+    if (s.nodes < r.min || s.nodes > r.max){
+      z.err = true;
+      notes.push({lvl:'bad', t: r.nested ? `${tag}: nested resiliency is only supported on 2-node clusters.` : `${tag}: ${r.label} needs at least ${r.min} nodes.`});
+    }
+    if (!z.eff){ z.err = true; }
+    if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,62}$/.test(v.name)) { z.err = true; notes.push({lvl:'bad', t:`Volume ${i+1}: use letters, numbers, hyphen or underscore (it becomes the CSV folder name).`}); }
+    const k = (v.name||'').toLowerCase(); if (names.has(k)) notes.push({lvl:'bad', t:`${tag}: duplicate volume name.`}); names.set(k,1);
+    if (z.sizeB <= 0){ z.err = true; notes.push({lvl:'bad', t:`${tag}: size must be greater than zero.`}); }
+    if (r.tiered && v.fs !== 'ReFS') notes.push({lvl:'bad', t:`${tag}: ${r.label} requires ReFS.`});
+    if (v.prov === 'Thin' && s.os === '2019') notes.push({lvl:'bad', t:`${tag}: thin provisioning needs Windows Server 2022 or later.`});
+    if (v.prov === 'Thin' && r.tiered) notes.push({lvl:'bad', t:`${tag}: thin provisioning isn't supported on tiered (mirror-accelerated parity or nested) volumes.`});
+    if (v.prov === 'Thin') notes.push({lvl:'info', t:`${tag}: thin volume shown at full footprint so the pool can't be overcommitted.`});
+    if (v.res === 'nestedmap' && s.capCount < 4) notes.push({lvl:'warn', t:`${tag}: nested mirror-accelerated parity is designed for 4+ capacity drives per server.`});
+    if (r.usesMirror && (v.mirror < 10 || v.mirror > 30)) notes.push({lvl:'warn', t:`${tag}: a mirror share of ${v.mirror}% is outside the usual 10–30%. Size the mirror tier to hold the working set of new writes.`});
+    if (v.res === 'mirror2' && s.nodes >= 3) notes.push({lvl:'warn', t:`${tag}: two-way mirror on ${s.nodes} nodes survives only one failure. Three-way mirror is the recommended choice.`});
+    if (v.res === 'parity2' && v.fs === 'ReFS' && s.nodes >= 4) {/* fine */}
+    if (z.sizeB > 64*TiB) notes.push({lvl:'warn', t:`${tag}: over 64 TiB. Microsoft recommends volumes up to 64 TiB (deduplication and repair time).`});
+    return {...v, ...z};
+  });
+  const usedB = vols.reduce((a,v) => a + (isFinite(v.footB) ? v.footB : 0), 0);
+  const usableB = vols.reduce((a,v) => a + v.sizeB, 0);
+  const freeB = availB - usedB;
+  if (freeB < 0) notes.unshift({lvl:'bad', t:`Plan exceeds available pool space by <b>${tib(-freeB)}</b>. Shrink volumes, change resiliency or add capacity.`});
+  else if (freeB < rawB*0.01 && vols.length) notes.push({lvl:'warn', t:`Less than 1% of raw capacity left after the reserve. Pool metadata may push the last volume over.`});
+  if (s.env === 'azure-vm') notes.push({lvl:'info', t:`Azure VM guest cluster: virtual disks don't fail like physical drives, so no reserve is held. Disable automatic drive replacement and raise the spaceport HwTimeout to 30 seconds.`});
+  else if (s.reserveMode !== 'auto' && reserveB < recDrives*driveB) notes.push({lvl:'warn', t:`Reserve is below the recommended ${recDrives} drive${recDrives>1?'s':''} (${tib(recDrives*driveB)}). An in-place repair after a drive failure may not complete.`});
+  if (vols.length && vols.length % s.nodes !== 0) notes.push({lvl:'info', t:`${vols.length} volumes on ${s.nodes} nodes. A multiple of the node count balances CSV ownership.`});
+  if (s.cacheCount === 0 && s.media === 'HDD') notes.push({lvl:'warn', t:`HDD capacity with no cache drives. S2D needs SSD or NVMe cache in front of HDD.`});
+  if (s.nodes === 2 && !vols.some(v => RES[v.res].nested)) notes.push({lvl:'info', t:`2-node cluster without nested resiliency: two-way mirror survives one failure only. Nested two-way mirror keeps data online through a node and a drive failure.`});
+  // network & services
+  const P = Math.round(s.rdmaPorts), N = s.nodes;
+  if (P === 0) notes.push({lvl:'info', t:`No RDMA ports: storage traffic runs as SMB over TCP, as in an Azure VM guest cluster. The pre-check skips RDMA and DCB checks.`});
+  else if (s.storageTopo === 'switchless'){
+    if (N > 4) notes.push({lvl:'bad', t:`Switchless storage tops out at 4 nodes. Use switched storage for ${N} nodes.`});
+    else if (P < N-1) notes.push({lvl:'bad', t:`A ${N}-node full mesh needs at least ${N-1} RDMA ports per node (${2*(N-1)} for redundant links). ${P} configured.`});
+    else if (N > 2 && P < 2*(N-1)) notes.push({lvl:'warn', t:`One link per node pair. A single cable or port failure drops that pair to SMB over the remaining path. ${2*(N-1)} ports per node gives dual links.`});
+    if (N > 2 && N <= 4) notes.push({lvl:'info', t:`${N}-node switchless full mesh is an Azure Local configuration. Check support for your OS before using it on Windows Server.`});
+  }
+  if (P === 1) notes.push({lvl:'warn', t:`One RDMA port per node leaves storage traffic with no redundant path.`});
+  if (P > 0 && s.rdmaSpeed < 25 && s.media !== 'HDD') notes.push({lvl:'warn', t:`10 GbE storage links will bottleneck all-flash drives. Plan 25 GbE or faster.`});
+  if (P > 0 && s.rdmaProto === 'RoCEv2') notes.push({lvl:'info', t:`RoCEv2 needs DCB: PFC and ETS for SMB (priority 3) and cluster heartbeat (priority 7) on ${s.storageTopo === 'switched' ? 'hosts and switches' : 'the hosts'}.`});
+  if (s.witness === 'None') notes.push({lvl: N === 2 ? 'bad' : 'warn', t: N === 2 ? `A 2-node cluster needs a witness. Without one, losing either node takes the cluster down.` : `No cluster witness configured. A witness is recommended for every cluster size.`});
+  if (s.mgmtPorts < 2 && s.env !== 'azure-vm') notes.push({lvl:'warn', t:`One management/compute port per node is a single point of failure for VM and management traffic.`});
+  if (s.boot === 'single') notes.push({lvl:'warn', t:`A single boot drive takes the whole node out if it fails. Use a mirrored boot device.`});
+  if (vols.some(v => RES[v.res].nested) && s.os === '2019') notes.push({lvl:'info', t:`Nested resiliency needs Windows Server 2019 build 17763 or later, which the pre-check verifies.`});
+  return {driveB, rawB, reserveB, headB, availB, usedB, usableB, freeB, recDrives, vols, notes};
+}
+
+/* ---------- UI: inputs ---------- */
+function bindFields(){
+  document.querySelectorAll('[data-k]').forEach(el => {
+    el.value = state[el.dataset.k];
+    el.addEventListener('input', () => {
+      const k = el.dataset.k;
+      state[k] = el.hasAttribute('data-n') ? (parseFloat(el.value) || 0) : el.value;
+      if (k === 'nodes') state[k] = Math.max(2, Math.min(16, Math.round(state[k])));
+      update();
+    });
+  });
+  document.querySelectorAll('#reserveSeg button').forEach(b => b.addEventListener('click', () => { state.reserveMode = b.dataset.rm; update(); }));
+  $('fillVol').addEventListener('click', () => {
+    const c = calc(), ok = c.vols.filter(v => !v.err && isFinite(v.footB) && v.footB > 0);
+    if (!ok.length || c.availB <= 0){ $('fillMsg').textContent = 'Nothing to grow: add a valid volume first.'; return; }
+    const target = c.availB*0.99, k = target/ok.reduce((a,v) => a + v.footB, 0);
+    let capped = 0;
+    state.volumes.forEach((v,i) => {
+      const z = c.vols[i]; if (z.err || !isFinite(z.footB) || z.footB <= 0) return;
+      let gib = Math.floor(z.sizeB*k/2**30/64)*64;                 // round down to 64 GiB
+      if (gib > 64*1024){ gib = 64*1024; capped++; }                // keep within 64 TiB guidance
+      if (gib < 64) return;
+      if (gib % 1024 === 0){ v.size = gib/1024; v.unit = 'TiB'; } else { v.size = gib; v.unit = 'GiB'; }
+    });
+    renderVolumes(); update();
+    const after = calc();
+    $('fillMsg').textContent = `Grown ×${k.toFixed(2)}${capped ? `, ${capped} capped at 64 TiB` : ''}; ${(after.freeB/2**40).toFixed(2)} TiB left unallocated`;
+  });
+  $('addVol').addEventListener('click', () => {
+    const n = state.volumes.length + 1, res = state.nodes === 2 ? 'nested2' : state.nodes === 3 ? 'mirror3' : 'mirror3';
+    state.volumes.push({name:'Volume' + String(n).padStart(2,'0'), size:1, unit:'TiB', res, mirror:20, fs:'ReFS', prov:'Fixed'});
+    renderVolumes(); update();
+  });
+}
+function renderVolumes(){
+  const opts = Object.entries(RES).map(([k,r]) => `<option value="${k}">${r.label}</option>`).join('');
+  $('volBody').innerHTML = state.volumes.map((v,i) => `
+    <tr id="row-${i}">
+      <td class="w-name"><input id="v${i}-name" aria-label="Volume ${i+1} name" data-i="${i}" data-f="name" value="${esc(v.name)}"></td>
+      <td class="w-size"><input id="v${i}-size" aria-label="Volume ${i+1} size" type="number" min="0" step="0.5" data-i="${i}" data-f="size" value="${v.size}"></td>
+      <td class="w-unit"><select id="v${i}-unit" aria-label="Volume ${i+1} unit" data-i="${i}" data-f="unit"><option>TiB</option><option>GiB</option></select></td>
+      <td class="w-res"><select id="v${i}-res" aria-label="Volume ${i+1} resiliency" data-i="${i}" data-f="res">${opts}</select></td>
+      <td class="w-mir"><input id="v${i}-mirror" aria-label="Volume ${i+1} mirror percent" type="number" min="5" max="90" step="5" data-i="${i}" data-f="mirror" value="${v.mirror}"></td>
+      <td class="w-fs"><select id="v${i}-fs" aria-label="Volume ${i+1} file system" data-i="${i}" data-f="fs"><option>ReFS</option><option>NTFS</option></select></td>
+      <td class="w-prov"><select id="v${i}-prov" aria-label="Volume ${i+1} provisioning" data-i="${i}" data-f="prov"><option>Fixed</option><option>Thin</option></select></td>
+      <td class="num" id="eff-${i}"></td>
+      <td class="num fp" id="fp-${i}"></td>
+      <td><button class="btn ghost" type="button" data-del="${i}" aria-label="Remove volume ${i+1}">Remove</button></td>
+    </tr>`).join('');
+  state.volumes.forEach((v,i) => { $(`v${i}-unit`).value = v.unit; $(`v${i}-res`).value = v.res; $(`v${i}-fs`).value = v.fs; $(`v${i}-prov`).value = v.prov; });
+  $('volBody').querySelectorAll('[data-f]').forEach(el => el.addEventListener('input', () => {
+    const v = state.volumes[+el.dataset.i], f = el.dataset.f;
+    v[f] = (f==='size'||f==='mirror') ? (parseFloat(el.value)||0) : el.value;
+    if (f === 'res' && RES[v.res].tiered) { v.fs = 'ReFS'; v.prov = 'Fixed'; $(`v${el.dataset.i}-fs`).value = 'ReFS'; $(`v${el.dataset.i}-prov`).value = 'Fixed'; }
+    update();
+  }));
+  $('volBody').querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => { state.volumes.splice(+b.dataset.del,1); renderVolumes(); update(); }));
+}
+
+/* ---------- UI: results ---------- */
+function update(){
+  const c = calc(), s = state;
+  document.querySelectorAll('#reserveSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.rm === s.reserveMode));
+  $('reserveDrives').disabled = s.reserveMode !== 'drives';
+  $('reserveTiB').disabled = s.reserveMode !== 'custom';
+  if (s.reserveMode === 'auto') $('reserveDrives').value = c.recDrives;
+
+  $('driveDerived').innerHTML = `<span>Capacity drives <b>${s.nodes*s.capCount}</b></span><span>Drive as reported <b>${tib(c.driveB)}</b></span><span>Raw pool <b>${(c.rawB/TB).toFixed(2)} TB</b> = <b>${tib(c.rawB)}</b></span>${s.cacheCount?`<span>Cache <b>${(s.nodes*s.cacheCount*s.cacheTB).toFixed(2)} TB</b></span>`:''}`;
+
+  c.vols.forEach((v,i) => {
+    $(`eff-${i}`).textContent = v.eff ? pct(v.eff) : 'n/a';
+    $(`eff-${i}`).title = v.scheme || '';
+    $(`fp-${i}`).innerHTML = isFinite(v.footB) ? `<span class="swatch" style="background:var(--r-${v.res})"></span>${tib(v.footB)}` : '—';
+    $(`row-${i}`).classList.toggle('err', v.err);
+    $(`v${i}-mirror`).disabled = !RES[v.res].usesMirror;
+  });
+  $('volDerived').innerHTML = `<span>Volumes <b>${c.vols.length}</b></span><span>Usable <b>${tib(c.usableB)}</b></span><span>Footprint <b>${tib(c.usedB)}</b></span><span>Blended efficiency <b>${c.usedB?pct(c.usableB/c.usedB):'—'}</b></span>`;
+
+  // status
+  const bad = c.notes.some(n => n.lvl==='bad');
+  const st = $('status');
+  st.className = 'status ' + (c.freeB < 0 ? 'bad' : bad ? 'bad' : c.notes.some(n=>n.lvl==='warn') ? 'warn' : 'ok');
+  st.innerHTML = c.freeB < 0 ? `<span>Over by</span><span class="big">${tib(-c.freeB)}</span>`
+    : `<span>${bad ? 'Fits, but has errors' : 'Fits'}</span><span class="big" style="margin-left:auto">${tib(c.freeB)}</span><span style="font-weight:400;font-size:12px">free</span>`;
+  $('ledgerScope').textContent = `${s.nodes} nodes · ${s.capCount}×${s.capTB} TB ${s.media}`;
+
+  // bar
+  const total = Math.max(c.rawB, c.usedB + c.reserveB + c.headB);
+  const seg = (b, cls, style, title) => b > 0 ? `<span class="${cls}" style="flex:0 0 ${(b/total*100).toFixed(3)}%;${style}" title="${esc(title)}"></span>` : '';
+  let bar = c.vols.map(v => isFinite(v.footB) ? seg(v.footB, '', `background:var(--r-${v.res})`, `${v.name}: ${tib(v.footB)}`) : '').join('');
+  bar += seg(c.reserveB, 'reserve', '', `Reserve: ${tib(c.reserveB)}`);
+  bar += seg(c.headB, 'headroom', '', `Headroom: ${tib(c.headB)}`);
+  if (c.freeB < 0) bar += seg(-c.freeB, 'over', '', `Overcommitted: ${tib(-c.freeB)}`);
+  $('bar').innerHTML = bar;
+  const used = [...new Set(c.vols.map(v => v.res))];
+  $('legend').innerHTML = used.map(r => `<span><span class="swatch" style="background:var(--r-${r})"></span>${RES[r].label}</span>`).join('')
+    + `<span><span class="swatch" style="background:repeating-linear-gradient(135deg,var(--reserve) 0 2px,transparent 2px 4px)"></span>Reserve</span>`
+    + (c.headB ? `<span><span class="swatch" style="background:repeating-linear-gradient(45deg,var(--headroom) 0 2px,transparent 2px 4px)"></span>Headroom</span>` : '')
+    + `<span><span class="swatch" style="background:var(--free);outline:1px solid var(--line)"></span>Free</span>`;
+
+  $('rows').innerHTML = `
+    <dt>Raw pool capacity</dt><dd>${tib(c.rawB)}<span class="sub">${(c.rawB/TB).toFixed(2)} TB</span></dd>
+    <dt>Reserve</dt><dd>− ${tib(c.reserveB)}<span class="sub">${s.reserveMode==='custom' ? 'custom' : `${(c.reserveB/c.driveB).toFixed(0)} × drive`}</span></dd>
+    ${c.headB ? `<dt>Headroom (${s.headroom}%)</dt><dd>− ${tib(c.headB)}</dd>` : ''}
+    <dt class="tot">Available for volumes</dt><dd class="tot">${tib(c.availB)}</dd>
+    <dt>Volume footprint</dt><dd>− ${tib(c.usedB)}<span class="sub">${tib(c.usableB)} usable</span></dd>
+    <dt class="tot">Unallocated after plan</dt><dd class="tot" style="color:${c.freeB<0?'var(--bad)':'inherit'}">${tib(c.freeB)}</dd>`;
+
+  // what the rest would hold
+  const allFlash = s.media !== 'HDD', free = Math.max(0, c.freeB);
+  const opt = (k, eff, note) => {
+    const r = RES[k], okN = s.nodes >= r.min && s.nodes <= r.max && eff;
+    return `<div class="${okN?'':'na'}"><span><span class="swatch" style="background:var(--r-${k})"></span>${r.label}${note?` <span style="color:var(--muted);font-size:11px">${note}</span>`:''}</span><span>${okN ? tib(free*eff) : (r.nested ? '2 nodes only' : `${r.min}+ nodes`)}</span></div>`;
+  };
+  const dp = dualParity(s.nodes, allFlash), npe = nestedParityEff(s.capCount);
+  const mapEff = dp ? 1/(0.2*3 + 0.8/dp.eff) : null, nmapEff = 1/(0.2*4 + 0.8/npe);
+  $('fits').innerHTML = opt('mirror2',.5) + opt('mirror3',1/3) + opt('parity2', dp?.eff, dp?.scheme) + opt('map', mapEff, '20% mirror') + opt('nested2',.25) + opt('nestedmap', nmapEff, '20% mirror');
+
+  const order = {bad:0, warn:1, info:2};
+  $('notes').innerHTML = c.notes.sort((a,b) => order[a.lvl]-order[b.lvl]).map(n => `<li class="${n.lvl}">${n.t}</li>`).join('');
+
+  renderDiagram(c);
+  renderPlacement(c);
+  renderScript(c);
+}
+
+/* ---------- Topology diagram ---------- */
+function renderDiagram(c){
+  const s = state, N = s.nodes, P = Math.max(1, Math.round(s.rdmaPorts)), MP = Math.max(1, Math.round(s.mgmtPorts));
+  const switched = s.storageTopo === 'switched';
+  const NW = 236, GAP = 48, PX = 24, DW = 28, DH = 46, DG = 5, COLS = 6;
+  const capRows = Math.ceil(s.capCount/COLS), cacheRows = s.cacheCount ? Math.ceil(s.cacheCount/COLS) : 0;
+  const inner = PX*2 + N*NW + (N-1)*GAP, W = Math.max(inner, 760), off = (W - inner)/2;
+  const ySvc = 14, hSvc = 42, yTor = 96, hSw = 42, yNode = 196;
+  const hNode = 36 + 28 + 34 + (cacheRows ? 20 + cacheRows*(26+DG) : 0) + 20 + capRows*(DH+DG) + 8;
+  const yB = yNode + hNode;
+  const nx = i => off + PX + i*(NW+GAP);
+  const swA = {x1:PX, x2:W/2-12}, swB = {x1:W/2+12, x2:W-PX};
+  const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+  const o = [];
+
+  // mesh link plan
+  const links = [];
+  if (!switched){
+    const per = N === 2 ? P : Math.floor(P/(N-1)), used = Array(N).fill(0);
+    for (let i=0;i<N;i++) for (let j=i+1;j<N;j++) for (let l=0;l<per;l++)
+      if (used[i] < P && used[j] < P) links.push({i, pi:used[i]++, j, pj:used[j]++});
+  }
+  const yStor = yB + 30 + P*9 + 20;
+  const H = switched ? yStor + hSw + 20 : yB + 26 + Math.max(1,links.length)*12 + 24;
+
+  o.push(`<defs>
+    <pattern id="s2dR" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="6" class="hatchR"/></pattern>
+    <pattern id="s2dH" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect width="2" height="6" class="hatchH"/></pattern>
+  </defs>`);
+
+  // services
+  const wit = {Cloud:['Cloud witness','Azure storage account'], FileShare:['File share witness','SMB share outside cluster'], USB:['USB witness','router share'], None:['No witness', N===2 ? 'required for 2 nodes' : 'recommended']}[s.witness];
+  const svcs = [
+    {t:'AD DS / DNS', s:'domain join · cluster CNO', x:W*0.13},
+    {t:wit[0], s:wit[1], x:W*0.37, bad:s.witness==='None'},
+    {t:'Management', s:'WAC · PowerShell · SCVMM', x:W*0.63},
+    {t:'BMC / OOB', s:'iDRAC · iLO · XCC', x:W*0.87, oob:true}
+  ];
+  const sw = Math.min(176, W*0.22);
+  svcs.forEach(v => {
+    o.push(`<rect x="${v.x-sw/2}" y="${ySvc}" width="${sw}" height="${hSvc}" rx="4" class="d-box${v.bad?' bad':''}"/>`);
+    o.push(`<text x="${v.x}" y="${ySvc+18}" text-anchor="middle" class="d-t" style="font-size:12px">${esc(v.t)}</text>`);
+    o.push(`<text x="${v.x}" y="${ySvc+33}" text-anchor="middle" class="d-s">${esc(v.s)}</text>`);
+    if (!v.bad) o.push(`<path d="M${v.x} ${ySvc+hSvc} V${yTor}" class="d-line${v.oob?' d-dash':''}"/>`);
+  });
+
+  // ToR switches
+  const swBox = (b, y, title, sub) => {
+    o.push(`<rect x="${b.x1}" y="${y}" width="${b.x2-b.x1}" height="${hSw}" rx="4" class="d-sw"/>`);
+    o.push(`<text x="${b.x1+12}" y="${y+18}" class="d-swt">${title}</text>`);
+    o.push(`<text x="${b.x1+12}" y="${y+33}" class="d-sws">${sub}</text>`);
+  };
+  swBox(swA, yTor, 'ToR switch A', 'management · compute' + (switched ? '' : ' · uplinks'));
+  swBox(swB, yTor, 'ToR switch B', 'management · compute' + (switched ? '' : ' · uplinks'));
+
+  // nodes
+  const raw = c.rawB || 1, byRes = {};
+  c.vols.forEach(v => { if (isFinite(v.footB)) byRes[v.res] = (byRes[v.res]||0) + v.footB; });
+  const segs = Object.entries(byRes).map(([k,b]) => ({f:b/raw, fill:`var(--r-${k})`}));
+  segs.push({f:c.reserveB/raw, fill:'url(#s2dR)'});
+  if (c.headB) segs.push({f:c.headB/raw, fill:'url(#s2dH)'});
+  const over = c.freeB < 0;
+  const drive = (x, y, w, h, cls) => {
+    let r = `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" class="${cls}${over && cls==='d-drive' ? ' over' : ''}"/>`;
+    if (cls === 'd-drive'){
+      let rem = 1, cy = y + h - 2; const ih = h - 4;
+      segs.forEach(sg => { const f = Math.min(sg.f, rem); if (f <= 0) return; rem -= f; const sh = f*ih; cy -= sh; r += `<rect x="${x+2}" y="${cy.toFixed(2)}" width="${w-4}" height="${sh.toFixed(2)}" style="fill:${sg.fill}"/>`; });
+    }
+    return r;
+  };
+  for (let i=0;i<N;i++){
+    const x = nx(i); let y = yNode;
+    o.push(`<rect x="${x}" y="${y}" width="${NW}" height="${hNode}" rx="6" class="d-node"/>`);
+    o.push(`<text x="${x+12}" y="${y+23}" class="d-t">${esc(s.cluster)}-N${i+1}</text>`);
+    o.push(`<rect x="${x+NW-48}" y="${y+10}" width="36" height="18" rx="3" class="d-chip"/><text x="${x+NW-30}" y="${y+23}" text-anchor="middle" class="d-s">BMC</text>`);
+    y += 36;
+    o.push(`<rect x="${x+12}" y="${y}" width="${NW-24}" height="22" rx="3" class="d-boot"/><text x="${x+20}" y="${y+15}" class="d-s">Boot · ${s.boot==='mirror' ? '2× M.2 mirrored' : 'single drive'} · OS</text>`);
+    y += 28;
+    o.push(`<rect x="${x+12}" y="${y}" width="${NW-24}" height="26" rx="3" class="d-hba"/><text x="${x+20}" y="${y+17}" class="d-s" style="fill:var(--ink)">HBA · pass-through, no RAID</text>`);
+    y += 34;
+    if (cacheRows){
+      o.push(`<text x="${x+12}" y="${y+10}" class="d-l">Cache · ${s.cacheCount}× ${s.cacheTB} TB</text>`); y += 16;
+      for (let d=0; d<s.cacheCount; d++){ const cx = x+12 + (d%COLS)*(DW+6), cy = y + Math.floor(d/COLS)*(26+DG); o.push(drive(cx, cy, DW, 26, 'd-cache')); }
+      y += cacheRows*(26+DG) + 4;
+    }
+    o.push(`<text x="${x+12}" y="${y+10}" class="d-l">Capacity · ${s.capCount}× ${s.capTB} TB ${esc(s.media)}</text>`); y += 16;
+    for (let d=0; d<s.capCount; d++){ const cx = x+12 + (d%COLS)*(DW+6), cy = y + Math.floor(d/COLS)*(DH+DG); o.push(drive(cx, cy, DW, DH, 'd-drive')); }
+
+    // management ports (top edge) → ToR A/B
+    for (let j=0;j<MP;j++){
+      const px = x + 18 + j*16, t = j%2 ? swB : swA, yr = yTor + hSw + 12 + j*8 + (i%4)*2;
+      const tx = clamp(px, t.x1+14, t.x2-14) + (px < t.x1 || px > t.x2 ? (i*4)*(px > t.x2 ? -1 : 1) : 0);
+      o.push(`<path d="M${px+5} ${yNode-4} V${yr} H${tx} V${yTor+hSw}" class="d-line"/>`);
+      o.push(`<rect x="${px}" y="${yNode-5}" width="10" height="10" rx="1" class="d-pm"/>`);
+    }
+    // storage ports (bottom edge)
+    for (let k=0;k<P;k++){
+      const px = P === 1 ? x + NW/2 : x + 24 + k*((NW-48)/(P-1));
+      if (switched){
+        const t = k%2 ? swB : swA, yr = yB + 16 + k*9 + (i%4)*2;
+        const tx = clamp(px, t.x1+14, t.x2-14) + (px < t.x1 || px > t.x2 ? (i*4)*(px > t.x2 ? -1 : 1) : 0);
+        o.push(`<path d="M${px} ${yB+4} V${yr} H${tx} V${yStor}" class="d-rdma"/>`);
+      }
+      o.push(`<rect x="${px-6}" y="${yB-5}" width="12" height="10" rx="1" class="d-pr"/>`);
+    }
+  }
+  const portX = (i,k) => P === 1 ? nx(i) + NW/2 : nx(i) + 24 + k*((NW-48)/(P-1));
+  if (switched){
+    swBox(swA, yStor, 'Storage switch A', `RDMA ${s.rdmaProto} · ${s.rdmaSpeed} GbE${s.rdmaProto==='RoCEv2' ? ' · DCB/PFC' : ''}`);
+    swBox(swB, yStor, 'Storage switch B', `RDMA ${s.rdmaProto} · ${s.rdmaSpeed} GbE${s.rdmaProto==='RoCEv2' ? ' · DCB/PFC' : ''}`);
+  } else {
+    links.forEach((l, idx) => {
+      const a = portX(l.i, l.pi), b = portX(l.j, l.pj), d = yB + 20 + idx*12;
+      o.push(`<path d="M${a} ${yB+4} V${d} H${b} V${yB+4}" class="d-rdma"/>`);
+    });
+    if (links.length) o.push(`<text x="${(nx(0)+nx(N-1)+NW)/2}" y="${yB + 20 + links.length*12 + 12}" text-anchor="middle" class="d-lbl">${links.length} direct link${links.length>1?'s':''} · ${s.rdmaSpeed} GbE ${s.rdmaProto} · SMB Direct</text>`);
+    else o.push(`<text x="${W/2}" y="${yB + 30}" text-anchor="middle" class="d-lbl" style="fill:var(--bad)">Not enough RDMA ports for a full mesh</text>`);
+  }
+  $('diagram').innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Topology of ${N} S2D nodes with drives, HBAs and network links">${o.join('')}</svg>`;
+  $('topoScope').textContent = `${N} nodes · ${switched ? 'switched' : 'switchless'} storage`;
+  $('diagLegend').innerHTML = Object.keys(byRes).map(r => `<span><span class="swatch" style="background:var(--r-${r})"></span>${RES[r].label}</span>`).join('')
+    + `<span><span class="swatch" style="background:repeating-linear-gradient(135deg,var(--reserve) 0 2px,transparent 2px 4px)"></span>Reserve</span>`
+    + `<span><span class="swatch" style="background:var(--free);outline:1px solid var(--muted)"></span>Free</span>`
+    + `<span><span class="swatch" style="background:var(--muted)"></span>Mgmt/compute port</span>`
+    + `<span><span class="swatch" style="background:var(--accent)"></span>RDMA storage port</span>`
+    + `<span>Network ATC intents: Management + Compute, Storage (VLANs 711/712)</span>`;
+}
+
+/* ---------- Data placement ---------- */
+function renderPlacement(c){
+  const s = state, N = s.nodes, allFlash = s.media !== 'HDD';
+  const used = [...new Set(c.vols.map(v => v.res))].filter(r => N >= RES[r].min && N <= RES[r].max);
+  const tile = (l, res, k) => `<span class="tile ${k}" style="--c:var(--r-${res})">${l}</span>`;
+  const nodesHtml = (cols, cap) => `<div class="pl-tier">${cap ? `<span class="pl-cap">${cap}</span>` : ''}<div class="pl-nodes">${cols.map((t,i) => `<div class="pl-node${t.length > 3 ? ' row' : ''}"><span class="pl-n">N${i+1}</span>${t.length ? t.join('') : '<span class="tile e">—</span>'}</div>`).join('')}</div></div>`;
+  const spread = (syms, res) => { const t = Array.from({length:N}, () => []); syms.forEach((sy,i) => t[i%N].push(tile(sy.l, res, sy.k))); return t; };
+  const copies = n => Array.from({length:n}, (_,i) => ({l:`Copy ${i+1}`, k:'d'}));
+  const paritySyms = () => {
+    const dp = dualParity(N, allFlash); if (!dp) return [];
+    let m = dp.scheme.match(/RS (\d+)\+(\d+)/), out = [];
+    if (m){ for (let i=1;i<=+m[1];i++) out.push({l:`D${i}`, k:'d'}); for (let i=1;i<=+m[2];i++) out.push({l:`P${i}`, k:'p'}); }
+    else { m = dp.scheme.match(/\((\d+),(\d+),(\d+)\)/); for (let i=1;i<=+m[1];i++) out.push({l:`D${i}`, k:'d'}); for (let i=1;i<=+m[2];i++) out.push({l:`L${i}`, k:'p'}); for (let i=1;i<=+m[3];i++) out.push({l:`G${i}`, k:'p'}); }
+    return out;
+  };
+  const nestedMirror = res => [[tile('Copy 1 · drive a',res,'d'), tile('Copy 2 · drive b',res,'d')], [tile('Copy 3 · drive a',res,'d'), tile('Copy 4 · drive b',res,'d')]];
+  const nestedParity = res => { const n = Math.max(2, Math.min(s.capCount, 7)); const col = []; for (let i=1;i<n;i++) col.push(tile(`D${i}`,res,'d')); col.push(tile('P',res,'p')); return [col, col]; };
+  const dp = dualParity(N, allFlash);
+  const rows = used.map(r => {
+    let body = '', desc = '';
+    switch (r){
+      case 'mirror2': desc = 'Two copies on different nodes. Survives one drive or node failure.'; body = nodesHtml(spread(copies(2), r)); break;
+      case 'mirror3': desc = 'Three copies on three nodes. Survives two failures at the same time.'; body = nodesHtml(spread(copies(3), r)); break;
+      case 'parity2': desc = `${dp.scheme}: data and parity symbols striped across nodes. Survives two failures.`; body = nodesHtml(spread(paritySyms(), r)); break;
+      case 'map': desc = 'New writes land in the three-way mirror tier, then ReFS rotates them into dual parity.'; body = nodesHtml(spread(copies(3), r), 'Mirror tier') + nodesHtml(spread(paritySyms(), r), `Parity tier · ${dp.scheme}`); break;
+      case 'nested2': desc = 'Two copies on different drives in each server, mirrored across servers: four copies. Survives a server failure plus a drive in the other server.'; body = nodesHtml(nestedMirror(r)); break;
+      case 'nestedmap': { const n = Math.max(2, Math.min(s.capCount, 7)); desc = `Recent writes in nested mirror. The bulk sits in single parity (${n-1}+1) inside each server, mirrored to the other server.`; body = nodesHtml(nestedMirror(r), 'Nested mirror tier') + nodesHtml(nestedParity(r), `Nested parity tier · ${n-1}+1 per server, mirrored`); break; }
+    }
+    return `<div class="pl-row"><div><h3><span class="swatch" style="background:var(--r-${r})"></span>${RES[r].label}</h3><p>${desc}</p></div><div style="min-width:0">${body}</div></div>`;
+  });
+  $('placement').innerHTML = rows.join('') || '<div class="pl-row"><p>Add a volume with a resiliency type supported on this node count to see its layout.</p></div>';
+}
+
+/* ---------- PowerShell generation ---------- */
+const R = String.raw;
+const psSize = b => b % TiB === 0 ? `${b/TiB}TB` : `${Math.round(b/GiB)}GB`;
+const psStr = s => `'${String(s).replace(/'/g, "''")}'`;
+function psPlan(c){
+  const lines = c.vols.map(v => {
+    const r = RES[v.res];
+    let resName = '$null', red = '$null', copies = '$null';
+    if (v.res==='mirror2'){ resName="'Mirror'"; red='1'; copies='2'; }
+    if (v.res==='mirror3'){ resName="'Mirror'"; red='2'; copies='3'; }
+    if (v.res==='parity2'){ resName="'Parity'"; red='2'; }
+    const tiers = v.tiers.length ? '@(' + v.tiers.map(t => `@{ Name = ${psStr(t.name)}; Bytes = [uint64]${t.bytes}; Copies = ${t.copies ?? '$null'}; Redundancy = ${t.red ?? '$null'} }`).join(', ') + ')' : '@()';
+    return R`    [pscustomobject]@{
+        Name                   = ${psStr(v.name)}
+        Resiliency             = ${psStr(r.label)}    # ${v.eff ? pct(v.eff) : 'n/a'} efficient
+        SizeBytes              = [uint64]${v.sizeB}    # ${psSize(v.sizeB)}
+        FootprintBytes         = [uint64]${Math.round(v.footB)||0}    # ${tib(v.footB||0)}
+        FileSystem             = ${psStr('CSVFS_' + v.fs)}
+        Provisioning           = ${psStr(v.prov)}
+        ResiliencySettingName  = ${resName}
+        PhysicalDiskRedundancy = ${red}
+        NumberOfDataCopies     = ${copies}
+        Tiers                  = ${tiers}
+    }`;
+  });
+  const gen = new Date().toLocaleString('en-GB',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'Europe/London'}).replace(',', '');
+  return R`# ---- Plan generated by S2D Space Planner (${gen}) ----
+# Cluster ${state.cluster}: ${state.nodes} nodes x ${state.capCount} x ${state.capTB} TB ${state.media} capacity${state.cacheCount?`, ${state.cacheCount} x ${state.cacheTB} TB cache`:''}
+# Raw ${tib(c.rawB)} | Reserve ${tib(c.reserveB)} | Headroom ${tib(c.headB)} | Volume footprint ${tib(c.usedB)} | Unallocated ${tib(c.freeB)}
+$ClusterName           = ${psStr(state.cluster)}
+$ExpectedNodes         = ${state.nodes}
+$ExpectedCapacityDisks = ${state.nodes*state.capCount}
+$ExpectedCacheDisks    = ${state.nodes*state.cacheCount}
+$ExpectedDiskBytes     = [uint64]${Math.round(c.driveB)}
+$CapacityMediaType     = ${psStr(mediaType())}
+$StorageTopology       = ${psStr(state.storageTopo)}
+$ExpectedRdmaPorts     = ${Math.round(state.rdmaPorts)}
+$ExpectedLinkGbps      = ${state.rdmaSpeed}
+$RdmaProtocol          = ${psStr(state.rdmaProto)}
+$ExpectedWitness       = ${psStr({Cloud:'Cloud Witness', FileShare:'File Share Witness', USB:'File Share Witness', None:'None'}[state.witness])}
+$ReserveBytes          = [uint64]${Math.round(c.reserveB + c.headB)}    # reserve ${tib(c.reserveB)} + headroom ${tib(c.headB)}
+$Plan = @(
+${lines.join(",\n")}
+)`;
+}
+const psCommon = R`
+function Add-Result {
+    param([string]$Check, [string]$Target, [ValidateSet('PASS','WARN','FAIL','INFO')][string]$Result, [string]$Detail)
+    $Results.Add([pscustomobject]@{ Check = $Check; Target = $Target; Result = $Result; Detail = $Detail })
+    $colour = @{ PASS = 'Green'; WARN = 'Yellow'; FAIL = 'Red'; INFO = 'Gray' }[$Result]
+    Write-Host ('[{0}] {1,-28} {2,-22} {3}' -f $Result, $Check, $Target, $Detail) -ForegroundColor $colour
+}
+function Format-Size([double]$Bytes) { '{0:N2} TiB' -f ($Bytes / 1TB) }
+$Results = New-Object System.Collections.Generic.List[object]
+Write-Host "Run started $(Get-Date -Format 'dd\/MM\/yyyy HH:mm:ss')" -ForegroundColor Gray`;
+const psFinish = (name) => R`
+    $stamp  = Get-Date -Format 'dd-MM-yyyy_HHmmss'
+    $report = Join-Path $LogPath "${name}-$stamp.csv"
+    $Results | Export-Csv -Path $report -NoTypeInformation
+    $fail = @($Results | Where-Object Result -eq 'FAIL').Count
+    $warn = @($Results | Where-Object Result -eq 'WARN').Count
+    Write-Host ''
+    Write-Host ('{0} checks: {1} failed, {2} warnings. Finished {3}. Report: {4}' -f $Results.Count, $fail, $warn, (Get-Date -Format 'dd\/MM\/yyyy HH:mm:ss'), $report) -ForegroundColor $(if ($fail) { 'Red' } elseif ($warn) { 'Yellow' } else { 'Green' })
+    $exitCode = [int]($fail -gt 0)`;
+
+function genPre(c){
+  const needNested = c.vols.some(v => RES[v.res].nested), needThin = c.vols.some(v => v.prov==='Thin');
+  const minBuild = needThin ? 20348 : needNested ? 17763 : 14393;
+  return R`#Requires -Version 5.1
+#Requires -RunAsAdministrator
+#Requires -Modules Storage, FailoverClusters
+<#
+.SYNOPSIS
+    Pre-flight checks for the S2D volume plan on cluster ${state.cluster}. Read-only: makes no changes.
+.DESCRIPTION
+    Verifies nodes, OS build, S2D state, fault domains, physical disks, running storage jobs,
+    name conflicts and whether the pool can hold the planned footprint while keeping the reserve free.
+    Exit code 0 = ready, 1 = at least one FAIL.
+.EXAMPLE
+    .\S2D-01-PreCheck.ps1
+#>
+[CmdletBinding()]
+param(
+    [string]$PoolName = ${psStr(state.poolName)},
+    [string]$LogPath  = ${psStr(state.logPath)}
+)
+$ErrorActionPreference = 'Stop'
+New-Item -ItemType Directory -Path $LogPath -Force | Out-Null
+
+${psPlan(c)}
+${psCommon}
+$exitCode = 1
+try {
+    # Cluster and nodes
+    $cluster = Get-Cluster
+    if ($cluster.Name -ne $ClusterName) { Add-Result 'Cluster name' $cluster.Name 'WARN' "Plan expects '$ClusterName'" }
+    else { Add-Result 'Cluster name' $cluster.Name 'PASS' 'Matches plan' }
+
+    $nodes = @(Get-ClusterNode)
+    $down  = @($nodes | Where-Object State -ne 'Up')
+    if ($nodes.Count -ne $ExpectedNodes) { Add-Result 'Node count' $cluster.Name 'FAIL' "$($nodes.Count) nodes found, plan expects $ExpectedNodes" }
+    else { Add-Result 'Node count' $cluster.Name 'PASS' "$($nodes.Count) nodes" }
+    if ($down.Count) { Add-Result 'Node state' $cluster.Name 'FAIL' ("Not up: " + (($down | ForEach-Object { "$($_.Name)=$($_.State)" }) -join ', ')) }
+    else { Add-Result 'Node state' $cluster.Name 'PASS' 'All nodes Up' }
+
+    foreach ($n in $nodes) {
+        try {
+            $os = Get-CimInstance -ClassName Win32_OperatingSystem -ComputerName $n.Name
+            if ([int]$os.BuildNumber -ge ${minBuild}) { Add-Result 'OS build' $n.Name 'PASS' "$($os.Caption) build $($os.BuildNumber)" }
+            else { Add-Result 'OS build' $n.Name 'FAIL' "Build $($os.BuildNumber) is below ${minBuild} required by this plan" }
+        } catch { Add-Result 'OS build' $n.Name 'WARN' "Could not query: $($_.Exception.Message)" }
+    }
+
+    # Storage Spaces Direct
+    $s2d = Get-ClusterStorageSpacesDirect
+    if ($s2d.State -eq 'Enabled') { Add-Result 'S2D state' $cluster.Name 'PASS' "Enabled, cache $($s2d.CacheState)" }
+    else { Add-Result 'S2D state' $cluster.Name 'FAIL' "State is $($s2d.State)" }
+
+    $fd = @(Get-StorageFaultDomain -Type StorageScaleUnit)
+    if ($fd.Count -eq $ExpectedNodes) { Add-Result 'Fault domains' 'StorageScaleUnit' 'PASS' "$($fd.Count) node fault domains" }
+    else { Add-Result 'Fault domains' 'StorageScaleUnit' 'FAIL' "$($fd.Count) found, expected $ExpectedNodes" }
+
+    # Storage networking (RDMA, link speed, DCB for RoCEv2)
+    foreach ($n in $nodes) {
+        try {
+            $rdma = @(Get-NetAdapterRdma -CimSession $n.Name -ErrorAction Stop | Where-Object Enabled)
+            if ($rdma.Count -ge $ExpectedRdmaPorts) { Add-Result 'RDMA adapters' $n.Name 'PASS' "$($rdma.Count) enabled: $(($rdma.Name) -join ', ')" }
+            else { Add-Result 'RDMA adapters' $n.Name 'FAIL' "$($rdma.Count) RDMA-enabled adapters, plan expects $ExpectedRdmaPorts" }
+            if ($rdma.Count) {
+                $na   = @(Get-NetAdapter -CimSession $n.Name -Name $rdma.Name -ErrorAction SilentlyContinue)
+                $down = @($na | Where-Object Status -ne 'Up')
+                $slow = @($na | Where-Object { $_.Status -eq 'Up' -and [double]$_.ReceiveLinkSpeed -lt ($ExpectedLinkGbps * 1e9) })
+                if ($down.Count) { Add-Result 'RDMA link state' $n.Name 'FAIL' ("Not up: " + (($down | ForEach-Object { "$($_.Name)=$($_.Status)" }) -join ', ')) }
+                elseif ($slow.Count) { Add-Result 'RDMA link speed' $n.Name 'WARN' ("Below $ExpectedLinkGbps Gbps: " + (($slow | ForEach-Object { "$($_.Name)=$($_.LinkSpeed)" }) -join ', ')) }
+                else { Add-Result 'RDMA link speed' $n.Name 'PASS' "All Up at $ExpectedLinkGbps Gbps or faster" }
+            }
+            if ($RdmaProtocol -eq 'RoCEv2') {
+                $pfc = @(Get-NetQosFlowControl -CimSession $n.Name | Where-Object Enabled)
+                if ($pfc.Count) { Add-Result 'DCB / PFC' $n.Name 'PASS' "PFC on priority $(($pfc.Priority) -join ',')" }
+                else { Add-Result 'DCB / PFC' $n.Name 'FAIL' 'RoCEv2 needs PFC enabled (priority 3 for SMB)' }
+            }
+        } catch { Add-Result 'Storage networking' $n.Name 'WARN' "Could not query: $($_.Exception.Message)" }
+    }
+    $smbNet = @(Get-ClusterNetwork | Where-Object Role -eq 'Cluster')
+    Add-Result 'Cluster networks' $cluster.Name 'INFO' ("$StorageTopology storage; cluster-only networks: " + $(if ($smbNet.Count) { ($smbNet.Name) -join ', ' } else { 'none' }))
+
+    # Witness
+    $q = Get-ClusterQuorum
+    if ($q.QuorumResource) {
+        $type = "$($q.QuorumResource.ResourceType)"
+        if ($ExpectedWitness -eq 'None' -or $type -eq $ExpectedWitness) { Add-Result 'Cluster witness' $q.QuorumResource.Name 'PASS' "$type, state $($q.QuorumResource.State)" }
+        else { Add-Result 'Cluster witness' $q.QuorumResource.Name 'WARN' "$type configured, plan expects $ExpectedWitness" }
+    }
+    elseif ($ExpectedNodes -eq 2) { Add-Result 'Cluster witness' $cluster.Name 'FAIL' 'No witness. A 2-node cluster loses quorum when either node fails.' }
+    else { Add-Result 'Cluster witness' $cluster.Name 'WARN' 'No witness configured' }
+
+    # Pool
+    $pool = Get-StoragePool -FriendlyName $PoolName -IsPrimordial $false -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $pool) { Add-Result 'Storage pool' $PoolName 'FAIL' 'No matching non-primordial pool'; throw 'Pool not found' }
+    if ($pool.HealthStatus -eq 'Healthy' -and $pool.OperationalStatus -eq 'OK') { Add-Result 'Pool health' $pool.FriendlyName 'PASS' 'Healthy / OK' }
+    else { Add-Result 'Pool health' $pool.FriendlyName 'FAIL' "$($pool.HealthStatus) / $($pool.OperationalStatus)" }
+    if ($pool.IsReadOnly) { Add-Result 'Pool read-only' $pool.FriendlyName 'FAIL' 'Pool is read-only' }
+
+    # Physical disks
+    $pd       = @($pool | Get-PhysicalDisk)
+    $capacity = @($pd | Where-Object Usage -ne 'Journal')
+    $cache    = @($pd | Where-Object Usage -eq 'Journal')
+    if ($capacity.Count -eq $ExpectedCapacityDisks) { Add-Result 'Capacity disks' $pool.FriendlyName 'PASS' "$($capacity.Count) disks" }
+    else { Add-Result 'Capacity disks' $pool.FriendlyName 'FAIL' "$($capacity.Count) found, plan expects $ExpectedCapacityDisks" }
+    if ($cache.Count -eq $ExpectedCacheDisks) { Add-Result 'Cache disks' $pool.FriendlyName 'PASS' "$($cache.Count) journal disks" }
+    else { Add-Result 'Cache disks' $pool.FriendlyName 'WARN' "$($cache.Count) found, plan expects $ExpectedCacheDisks" }
+
+    $wrongSize = @($capacity | Where-Object { [math]::Abs([double]$_.Size - $ExpectedDiskBytes) / $ExpectedDiskBytes -gt 0.02 })
+    if ($wrongSize.Count) { Add-Result 'Disk size' $pool.FriendlyName 'WARN' ("Off by more than 2%: " + (($wrongSize | ForEach-Object { "$($_.SerialNumber) $(Format-Size $_.Size)" }) -join ', ')) }
+    else { Add-Result 'Disk size' $pool.FriendlyName 'PASS' "All capacity disks ~$(Format-Size $ExpectedDiskBytes)" }
+
+    $mediaMismatch = @($capacity | Where-Object { $_.MediaType -ne $CapacityMediaType })
+    if ($mediaMismatch.Count) { Add-Result 'Capacity media type' $pool.FriendlyName 'FAIL' "$($mediaMismatch.Count) disks not $CapacityMediaType (nested/MAP tiers use -MediaType $CapacityMediaType)" }
+    else { Add-Result 'Capacity media type' $pool.FriendlyName 'PASS' $CapacityMediaType }
+
+    $unhealthy = @($pd | Where-Object { $_.HealthStatus -ne 'Healthy' -or $_.OperationalStatus -ne 'OK' })
+    if ($unhealthy.Count) { Add-Result 'Disk health' $pool.FriendlyName 'FAIL' ("Unhealthy: " + (($unhealthy | ForEach-Object { "$($_.SerialNumber)=$($_.HealthStatus)/$($_.OperationalStatus)" }) -join ', ')) }
+    else { Add-Result 'Disk health' $pool.FriendlyName 'PASS' "$($pd.Count) disks healthy" }
+
+    # Storage jobs
+    $jobs = @(Get-StorageJob | Where-Object JobState -eq 'Running')
+    if ($jobs.Count) { Add-Result 'Storage jobs' $pool.FriendlyName 'WARN' "$($jobs.Count) running (repair/rebalance). Wait for them to finish." }
+    else { Add-Result 'Storage jobs' $pool.FriendlyName 'PASS' 'None running' }
+
+    # Name conflicts and capacity
+    $pending = @()
+    foreach ($v in $Plan) {
+        if (Get-VirtualDisk -FriendlyName $v.Name -ErrorAction SilentlyContinue) { Add-Result 'Name conflict' $v.Name 'WARN' 'Virtual disk already exists; create script will skip it' }
+        else { $pending += $v }
+    }
+    $needed = [double](($pending | Measure-Object -Property FootprintBytes -Sum).Sum)
+    $free   = [double]$pool.Size - [double]$pool.AllocatedSize
+    $after  = $free - $needed
+    Add-Result 'Pool capacity' $pool.FriendlyName 'INFO' ("Size $(Format-Size $pool.Size), allocated $(Format-Size $pool.AllocatedSize), free $(Format-Size $free)")
+    if ($after -ge $ReserveBytes) { Add-Result 'Plan fits with reserve' $pool.FriendlyName 'PASS' ("Needs $(Format-Size $needed); leaves $(Format-Size $after), reserve $(Format-Size $ReserveBytes)") }
+    elseif ($after -ge 0) { Add-Result 'Plan fits with reserve' $pool.FriendlyName 'FAIL' ("Fits but eats the reserve: leaves $(Format-Size $after) of $(Format-Size $ReserveBytes)") }
+    else { Add-Result 'Plan fits with reserve' $pool.FriendlyName 'FAIL' ("Short by $(Format-Size (-$after)) before reserve") }
+
+    $tiers = @(Get-StorageTier -ErrorAction SilentlyContinue | Where-Object { $_.FriendlyName -match '^(Nested|S2DPlan-)' })
+    foreach ($t in $tiers) { Add-Result 'Existing tier' $t.FriendlyName 'INFO' "$($t.ResiliencySettingName), $($t.MediaType), copies $($t.NumberOfDataCopies)" }
+${psFinish('S2D-PreCheck')}
+}
+catch {
+    Add-Result 'Script' 'PreCheck' 'FAIL' $_.Exception.Message
+}
+exit $exitCode`;
+}
+
+function genCreate(c){
+  const M = mediaType(), used = new Set(c.vols.flatMap(v => v.tiers.map(t => t.name)));
+  const defs = [];
+  if (used.has('NestedMirrorOn'+M)) defs.push(R`    @{ Name = 'NestedMirrorOn${M}'; Params = @{ ResiliencySettingName = 'Mirror'; MediaType = '${M}'; NumberOfDataCopies = 4 } }`);
+  if (used.has('NestedParityOn'+M)) defs.push(R`    @{ Name = 'NestedParityOn${M}'; Params = @{ ResiliencySettingName = 'Parity'; MediaType = '${M}'; NumberOfDataCopies = 2; PhysicalDiskRedundancy = 1; NumberOfGroups = 1; FaultDomainAwareness = 'StorageScaleUnit'; ColumnIsolation = 'PhysicalDisk' } }`);
+  if (used.has('S2DPlan-MirrorOn'+M)) defs.push(R`    @{ Name = 'S2DPlan-MirrorOn${M}'; Params = @{ ResiliencySettingName = 'Mirror'; MediaType = '${M}'; PhysicalDiskRedundancy = 2 } }`);
+  if (used.has('S2DPlan-ParityOn'+M)) defs.push(R`    @{ Name = 'S2DPlan-ParityOn${M}'; Params = @{ ResiliencySettingName = 'Parity'; MediaType = '${M}'; PhysicalDiskRedundancy = 2 } }`);
+  return R`#Requires -Version 5.1
+#Requires -RunAsAdministrator
+#Requires -Modules Storage, FailoverClusters
+<#
+.SYNOPSIS
+    Creates the storage tiers and CSV volumes for the S2D plan on cluster ${state.cluster}.
+.DESCRIPTION
+    Idempotent: existing tiers and volumes with the same name are skipped.
+    Refuses to run if the remaining pool space would fall below the reserve, if the pool is unhealthy,
+    or if repair jobs are running, unless -Force is given. Supports -WhatIf.
+.EXAMPLE
+    .\S2D-02-Create.ps1 -WhatIf
+    .\S2D-02-Create.ps1
+#>
+[CmdletBinding(SupportsShouldProcess)]
+param(
+    [string]$PoolName = ${psStr(state.poolName)},
+    [string]$LogPath  = ${psStr(state.logPath)},
+    [switch]$Force
+)
+$ErrorActionPreference = 'Stop'
+New-Item -ItemType Directory -Path $LogPath -Force -WhatIf:$false | Out-Null
+Start-Transcript -Path (Join-Path $LogPath "S2D-Create-$(Get-Date -Format 'dd-MM-yyyy_HHmmss').log") -WhatIf:$false | Out-Null
+Write-Host "Run started $(Get-Date -Format 'dd\/MM\/yyyy HH:mm:ss')" -ForegroundColor Gray
+
+${psPlan(c)}
+
+# Storage tier templates used by tiered (nested / mirror-accelerated parity) volumes
+$TierDefs = @(
+${defs.length ? defs.join(",\n") : '    # none required by this plan'}
+)
+
+try {
+    $pool = Get-StoragePool -FriendlyName $PoolName -IsPrimordial $false -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $pool) { throw "No non-primordial storage pool matches '$PoolName'." }
+    Write-Host "Pool: $($pool.FriendlyName)  Health: $($pool.HealthStatus)" -ForegroundColor Cyan
+
+    if ($pool.HealthStatus -ne 'Healthy' -and -not $Force) { throw "Pool health is $($pool.HealthStatus). Fix it or rerun with -Force." }
+    $jobs = @(Get-StorageJob | Where-Object JobState -eq 'Running')
+    if ($jobs.Count -and -not $Force) { throw "$($jobs.Count) storage job(s) running. Wait for them to finish or rerun with -Force." }
+
+    $pending = @($Plan | Where-Object { -not (Get-VirtualDisk -FriendlyName $_.Name -ErrorAction SilentlyContinue) })
+    $needed  = [double](($pending | Measure-Object -Property FootprintBytes -Sum).Sum)
+    $free    = [double]$pool.Size - [double]$pool.AllocatedSize
+    $after   = $free - $needed
+    Write-Host ('Free {0:N2} TiB | Needed {1:N2} TiB | After {2:N2} TiB | Reserve {3:N2} TiB' -f ($free/1TB), ($needed/1TB), ($after/1TB), ($ReserveBytes/1TB))
+    if ($after -lt $ReserveBytes) {
+        $msg = 'Creating these volumes would leave less than the reserve unallocated.'
+        if ($Force) { Write-Warning "$msg Continuing because -Force was given." } else { throw "$msg Rerun with -Force to override." }
+    }
+
+    foreach ($t in $TierDefs) {
+        if (Get-StorageTier -FriendlyName $t.Name -ErrorAction SilentlyContinue) {
+            Write-Host "[SKIP]   Tier $($t.Name) already exists" -ForegroundColor Yellow
+            continue
+        }
+        Write-Host "[CREATE] Tier $($t.Name)" -ForegroundColor Cyan
+        $tp = $t.Params
+        New-StorageTier -StoragePoolFriendlyName $pool.FriendlyName -FriendlyName $t.Name @tp | Out-Null
+    }
+
+    foreach ($v in $Plan) {
+        if (Get-VirtualDisk -FriendlyName $v.Name -ErrorAction SilentlyContinue) {
+            Write-Host "[SKIP]   $($v.Name) already exists" -ForegroundColor Yellow
+            continue
+        }
+        $p = @{
+            StoragePoolFriendlyName = $pool.FriendlyName
+            FriendlyName            = $v.Name
+            FileSystem              = $v.FileSystem
+        }
+        if ($v.Tiers.Count -gt 0) {
+            $p.StorageTierFriendlyNames = [string[]]@($v.Tiers | ForEach-Object { $_.Name })
+            $p.StorageTierSizes         = [uint64[]]@($v.Tiers | ForEach-Object { $_.Bytes })
+        } else {
+            $p.Size                   = $v.SizeBytes
+            $p.ResiliencySettingName  = $v.ResiliencySettingName
+            $p.PhysicalDiskRedundancy = $v.PhysicalDiskRedundancy
+            $p.ProvisioningType       = $v.Provisioning
+        }
+        Write-Host ("[CREATE] {0}  {1}  {2:N2} TiB usable, {3:N2} TiB footprint" -f $v.Name, $v.Resiliency, ($v.SizeBytes/1TB), ($v.FootprintBytes/1TB)) -ForegroundColor Cyan
+        if ($PSCmdlet.ShouldProcess($v.Name, 'New-Volume')) {
+            $vol = New-Volume @p -WhatIf:$false
+            Write-Host "         Created: $($vol.FileSystemLabel) $($vol.FileSystemType)" -ForegroundColor Green
+        }
+    }
+
+    if (-not $WhatIfPreference) {
+        Write-Host ''
+        Get-ClusterSharedVolume | Where-Object { $Plan.Name -contains ($_.Name -replace '^Cluster Virtual Disk \((.+)\)$', '$1') } |
+            Select-Object Name, State, OwnerNode, @{ n = 'Path'; e = { $_.SharedVolumeInfo[0].FriendlyVolumeName } } | Format-Table -AutoSize
+        $pool = Get-StoragePool -FriendlyName $pool.FriendlyName
+        Write-Host ('Pool unallocated now {0:N2} TiB (reserve {1:N2} TiB). Run S2D-03-Test.ps1 next.' -f (([double]$pool.Size - [double]$pool.AllocatedSize)/1TB), ($ReserveBytes/1TB)) -ForegroundColor Green
+    }
+}
+catch {
+    Write-Error $_
+    Stop-Transcript | Out-Null
+    exit 1
+}
+Stop-Transcript | Out-Null
+exit 0`;
+}
+
+function genTest(c){
+  return R`#Requires -Version 5.1
+#Requires -RunAsAdministrator
+#Requires -Modules Storage, FailoverClusters
+<#
+.SYNOPSIS
+    Validates the S2D volumes against the plan on cluster ${state.cluster}.
+.DESCRIPTION
+    Per volume: exists, health, size, resiliency (copies/redundancy or tier layout), provisioning,
+    footprint, file system, CSV online and direct I/O on every node, plus a write/read SHA256 test.
+    Pool: health, unallocated space still covers the reserve, disk health, storage jobs.
+    Writes a CSV report. Exit code 0 = all passed, 1 = at least one FAIL.
+.EXAMPLE
+    .\S2D-03-Test.ps1
+    .\S2D-03-Test.ps1 -IoTestMB 0      # skip the write/read test
+#>
+[CmdletBinding()]
+param(
+    [string]$PoolName         = ${psStr(state.poolName)},
+    [string]$LogPath          = ${psStr(state.logPath)},
+    [int]$IoTestMB            = ${Math.max(0, Math.round(state.ioMB))},
+    [double]$SizeTolerancePct = 1
+)
+$ErrorActionPreference = 'Stop'
+New-Item -ItemType Directory -Path $LogPath -Force | Out-Null
+
+${psPlan(c)}
+${psCommon}
+function Test-VolumeIo {
+    param([string]$Path, [int]$SizeMB)
+    $file = Join-Path $Path ("s2dplan-iotest-{0}.bin" -f [guid]::NewGuid().ToString('N'))
+    $buf  = New-Object byte[] (1MB)
+    $rng  = [Security.Cryptography.RandomNumberGenerator]::Create()
+    $sha  = [Security.Cryptography.SHA256]::Create()
+    $sw   = [Diagnostics.Stopwatch]::StartNew()
+    $fs   = [IO.FileStream]::new($file, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None, 1MB, [IO.FileOptions]::WriteThrough)
+    try {
+        for ($i = 0; $i -lt $SizeMB; $i++) {
+            $rng.GetBytes($buf)
+            $fs.Write($buf, 0, $buf.Length)
+            [void]$sha.TransformBlock($buf, 0, $buf.Length, $null, 0)
+        }
+        [void]$sha.TransformFinalBlock((New-Object byte[] 0), 0, 0)
+    } finally { $fs.Dispose() }
+    $writeSec  = $sw.Elapsed.TotalSeconds
+    $sw.Restart()
+    $readHash  = (Get-FileHash -Path $file -Algorithm SHA256).Hash
+    $readSec   = $sw.Elapsed.TotalSeconds
+    $writeHash = [BitConverter]::ToString($sha.Hash) -replace '-', ''
+    Remove-Item -Path $file -Force
+    [pscustomobject]@{
+        Match    = ($writeHash -eq $readHash)
+        WriteMBs = [math]::Round($SizeMB / [math]::Max($writeSec, 0.001), 0)
+        ReadMBs  = [math]::Round($SizeMB / [math]::Max($readSec, 0.001), 0)
+    }
+}
+
+$exitCode = 1
+try {
+    $pool = Get-StoragePool -FriendlyName $PoolName -IsPrimordial $false -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $pool) { Add-Result 'Storage pool' $PoolName 'FAIL' 'No matching pool'; throw 'Pool not found' }
+    $nodes = @(Get-ClusterNode)
+
+    foreach ($v in $Plan) {
+        $vd = Get-VirtualDisk -FriendlyName $v.Name -ErrorAction SilentlyContinue
+        if (-not $vd) { Add-Result 'Exists' $v.Name 'FAIL' 'Virtual disk not found'; continue }
+        Add-Result 'Exists' $v.Name 'PASS' $v.Resiliency
+
+        if ($vd.HealthStatus -eq 'Healthy' -and @($vd.OperationalStatus) -contains 'OK') { Add-Result 'Health' $v.Name 'PASS' 'Healthy / OK' }
+        else { Add-Result 'Health' $v.Name 'FAIL' "$($vd.HealthStatus) / $(@($vd.OperationalStatus) -join ',')" }
+
+        $diff = [math]::Abs([double]$vd.Size - [double]$v.SizeBytes) / [double]$v.SizeBytes * 100
+        if ($diff -le $SizeTolerancePct) { Add-Result 'Size' $v.Name 'PASS' (Format-Size $vd.Size) }
+        else { Add-Result 'Size' $v.Name 'FAIL' ("$(Format-Size $vd.Size), planned $(Format-Size $v.SizeBytes)") }
+
+        if ($v.Tiers.Count -gt 0) {
+            $vdTiers = @($vd | Get-StorageTier)
+            foreach ($e in $v.Tiers) {
+                $t = $vdTiers | Where-Object { $_.FriendlyName -like "*$($e.Name)" } | Select-Object -First 1
+                if (-not $t) { Add-Result 'Tier present' "$($v.Name)/$($e.Name)" 'FAIL' 'Tier not attached'; continue }
+                $issues = @()
+                if ($null -ne $e.Copies -and $t.NumberOfDataCopies -ne $e.Copies) { $issues += "copies $($t.NumberOfDataCopies)<>$($e.Copies)" }
+                if ($null -ne $e.Redundancy -and $t.PhysicalDiskRedundancy -ne $e.Redundancy) { $issues += "redundancy $($t.PhysicalDiskRedundancy)<>$($e.Redundancy)" }
+                if ([math]::Abs([double]$t.Size - [double]$e.Bytes) / [math]::Max([double]$e.Bytes, 1) * 100 -gt $SizeTolerancePct) { $issues += "size $(Format-Size $t.Size)" }
+                if ($issues.Count) { Add-Result 'Tier layout' "$($v.Name)/$($e.Name)" 'FAIL' ($issues -join '; ') }
+                else { Add-Result 'Tier layout' "$($v.Name)/$($e.Name)" 'PASS' ("$($t.ResiliencySettingName), copies $($t.NumberOfDataCopies), $(Format-Size $t.Size)") }
+            }
+        } else {
+            $ok = $vd.ResiliencySettingName -eq $v.ResiliencySettingName
+            if ($null -ne $v.NumberOfDataCopies) { $ok = $ok -and ($vd.NumberOfDataCopies -eq $v.NumberOfDataCopies) }
+            if ($null -ne $v.PhysicalDiskRedundancy) { $ok = $ok -and ($vd.PhysicalDiskRedundancy -eq $v.PhysicalDiskRedundancy) }
+            $detail = "$($vd.ResiliencySettingName), copies $($vd.NumberOfDataCopies), redundancy $($vd.PhysicalDiskRedundancy)"
+            Add-Result 'Resiliency' $v.Name $(if ($ok) { 'PASS' } else { 'FAIL' }) $detail
+            if ("$($vd.ProvisioningType)" -eq $v.Provisioning) { Add-Result 'Provisioning' $v.Name 'PASS' $v.Provisioning }
+            else { Add-Result 'Provisioning' $v.Name 'FAIL' "$($vd.ProvisioningType), planned $($v.Provisioning)" }
+        }
+
+        if ($v.Provisioning -eq 'Fixed' -and $v.FootprintBytes -gt 0) {
+            $fpDiff = ([double]$vd.FootprintOnPool - [double]$v.FootprintBytes) / [double]$v.FootprintBytes * 100
+            $res = if ([math]::Abs($fpDiff) -le 3) { 'PASS' } else { 'WARN' }
+            Add-Result 'Pool footprint' $v.Name $res ("$(Format-Size $vd.FootprintOnPool) ({0:+0.0;-0.0}% vs plan)" -f $fpDiff)
+        }
+
+        $vol = Get-Volume -FriendlyName $v.Name -ErrorAction SilentlyContinue | Select-Object -First 1
+        if (-not $vol) { Add-Result 'File system' $v.Name 'WARN' 'Volume not visible from this node' }
+        elseif ("$($vol.FileSystemType)" -eq $v.FileSystem) { Add-Result 'File system' $v.Name 'PASS' $v.FileSystem }
+        else { Add-Result 'File system' $v.Name 'FAIL' "$($vol.FileSystemType), planned $($v.FileSystem)" }
+
+        $csvName = "Cluster Virtual Disk ($($v.Name))"
+        $csv = Get-ClusterSharedVolume -Name $csvName -ErrorAction SilentlyContinue
+        if (-not $csv) { Add-Result 'CSV' $v.Name 'FAIL' "$csvName not found"; continue }
+        if ($csv.State -eq 'Online') { Add-Result 'CSV online' $v.Name 'PASS' "Owner $($csv.OwnerNode)" }
+        else { Add-Result 'CSV online' $v.Name 'FAIL' "State $($csv.State)" }
+
+        $states = @(Get-ClusterSharedVolumeState -Name $csvName)
+        $redirected = @($states | Where-Object { "$($_.StateInfo)" -ne 'Direct' })
+        if ($redirected.Count) { Add-Result 'CSV I/O mode' $v.Name 'WARN' (($redirected | ForEach-Object { "$($_.Node)=$($_.StateInfo)" }) -join ', ') }
+        else { Add-Result 'CSV I/O mode' $v.Name 'PASS' "Direct on $($states.Count) node(s)" }
+
+        $path = $csv.SharedVolumeInfo[0].FriendlyVolumeName
+        if ($IoTestMB -gt 0 -and $csv.State -eq 'Online') {
+            try {
+                $io = Test-VolumeIo -Path $path -SizeMB $IoTestMB
+                if ($io.Match) { Add-Result 'Write/read verify' $v.Name 'PASS' ("$IoTestMB MiB, write {0} MB/s, read {1} MB/s" -f $io.WriteMBs, $io.ReadMBs) }
+                else { Add-Result 'Write/read verify' $v.Name 'FAIL' 'SHA256 mismatch after read-back' }
+            } catch { Add-Result 'Write/read verify' $v.Name 'FAIL' $_.Exception.Message }
+        }
+    }
+
+    # Pool-level checks
+    $pool = Get-StoragePool -FriendlyName $pool.FriendlyName
+    if ($pool.HealthStatus -eq 'Healthy') { Add-Result 'Pool health' $pool.FriendlyName 'PASS' 'Healthy' }
+    else { Add-Result 'Pool health' $pool.FriendlyName 'FAIL' "$($pool.HealthStatus) / $($pool.OperationalStatus)" }
+
+    $unalloc = [double]$pool.Size - [double]$pool.AllocatedSize
+    if ($unalloc -ge $ReserveBytes) { Add-Result 'Reserve preserved' $pool.FriendlyName 'PASS' ("$(Format-Size $unalloc) unallocated, reserve $(Format-Size $ReserveBytes)") }
+    else { Add-Result 'Reserve preserved' $pool.FriendlyName 'FAIL' ("Only $(Format-Size $unalloc) unallocated; reserve needs $(Format-Size $ReserveBytes). In-place repair may fail.") }
+
+    $badDisks = @($pool | Get-PhysicalDisk | Where-Object { $_.HealthStatus -ne 'Healthy' -or $_.OperationalStatus -ne 'OK' })
+    if ($badDisks.Count) { Add-Result 'Disk health' $pool.FriendlyName 'FAIL' "$($badDisks.Count) disk(s) not healthy" }
+    else { Add-Result 'Disk health' $pool.FriendlyName 'PASS' 'All disks healthy' }
+
+    $jobs = @(Get-StorageJob | Where-Object JobState -eq 'Running')
+    if ($jobs.Count) { Add-Result 'Storage jobs' $pool.FriendlyName 'WARN' (($jobs | ForEach-Object { "$($_.Name) $($_.PercentComplete)%" }) -join ', ') }
+    else { Add-Result 'Storage jobs' $pool.FriendlyName 'PASS' 'None running' }
+
+    $extra = @($pool | Get-VirtualDisk | Where-Object { $Plan.Name -notcontains $_.FriendlyName -and $_.FriendlyName -ne 'ClusterPerformanceHistory' })
+    foreach ($x in $extra) { Add-Result 'Unplanned volume' $x.FriendlyName 'INFO' ("$($x.ResiliencySettingName), $(Format-Size $x.Size), footprint $(Format-Size $x.FootprintOnPool)") }
+${psFinish('S2D-Test')}
+    $Results | Where-Object Result -ne 'PASS' | Format-Table -AutoSize
+}
+catch {
+    Add-Result 'Script' 'Test' 'FAIL' $_.Exception.Message
+}
+exit $exitCode`;
+}
+
+const SCRIPTS = {
+  pre:   {file:'S2D-01-PreCheck.ps1', desc:'Read-only. Confirms nodes, OS build, S2D state, disks and that the pool can hold the plan with the reserve intact.', gen:genPre},
+  create:{file:'S2D-02-Create.ps1',   desc:'Creates tier templates and volumes. Idempotent, blocks if the reserve would be consumed, supports -WhatIf and -Force.', gen:genCreate},
+  test:  {file:'S2D-03-Test.ps1',     desc:'Validates health, size, resiliency/tier layout, footprint, CSV state and runs a write/read SHA256 test per volume.', gen:genTest}
+};
+let currentScript = '';
+function renderScript(c){
+  const sc = SCRIPTS[tab];
+  currentScript = sc.gen(c);
+  $('fname').textContent = sc.file;
+  $('fdesc').textContent = sc.desc;
+  $('code').innerHTML = currentScript.split('\n').map(l => /^\s*#/.test(l) ? `<span class="c">${esc(l)}</span>` : esc(l)).join('\n');
+}
+document.querySelectorAll('#tabs button').forEach(b => b.addEventListener('click', () => {
+  tab = b.dataset.tab;
+  document.querySelectorAll('#tabs button').forEach(x => x.setAttribute('aria-selected', x === b));
+  renderScript(calc());
+}));
+$('copy').addEventListener('click', () => {
+  const done = msg => { $('toast').textContent = msg; setTimeout(() => $('toast').textContent = '', 2200); };
+  try {
+    navigator.clipboard.writeText(currentScript).then(() => done('Copied'), () => { selectCode(); done('Press Ctrl+C'); });
+  } catch (e) { selectCode(); done('Press Ctrl+C'); }
+});
+function selectCode(){ const r = document.createRange(); r.selectNodeContents($('code')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+
+const IMPORT_KEYS = ['env','cluster','os','nodes','media','capCount','capTB','cacheCount','cacheTB','reserveMode','reserveDrives','headroom','storageTopo','rdmaPorts','rdmaSpeed','rdmaProto','mgmtPorts','witness','boot'];
+$('importBtn').addEventListener('click', () => {
+  const msg = $('importMsg');
+  try {
+    const o = JSON.parse($('importText').value);
+    if (!o || !['s2d-server-sizer','s2d-cluster-export'].includes(o.source) || !o.plan) throw new Error('This is not a plan from S2D Server Sizer or a cluster export from Test-S2DUpgradeReadiness.ps1.');
+    const fromCluster = o.source === 's2d-cluster-export';
+    const p = o.plan;
+    IMPORT_KEYS.forEach(k => { if (p[k] !== undefined) state[k] = p[k]; });
+    if (!['HDD','SSD','NVMe'].includes(state.media)) state.media = 'SSD';
+    if (Array.isArray(p.volumes) && p.volumes.length) state.volumes = p.volumes.filter(v => RES[v.res]).map(v => ({name:String(v.name), size:+v.size||1, unit:v.unit === 'GiB' ? 'GiB' : 'TiB', res:v.res, mirror:+v.mirror||20, fs:v.fs === 'NTFS' ? 'NTFS' : 'ReFS', prov:v.prov === 'Thin' ? 'Thin' : 'Fixed'}));
+    document.querySelectorAll('[data-k]').forEach(el => { el.value = state[el.dataset.k]; });
+    renderVolumes(); update();
+    msg.style.color = 'var(--ok)';
+    msg.textContent = fromCluster
+      ? `Imported the current layout of ${o.cluster}: ${state.nodes} nodes, ${state.capCount} × ${state.capTB} TB ${state.media}${state.cacheCount ? ` + ${state.cacheCount} × ${state.cacheTB} TB cache` : ''} per node, ${state.volumes.length} volume${state.volumes.length === 1 ? '' : 's'}.${Array.isArray(o.notes) && o.notes.length ? ' Check: ' + o.notes.join(' ') : ''}`
+      : `Applied: ${state.nodes} nodes, ${state.capCount} × ${state.capTB} TB ${state.media}, ${state.volumes.length} volumes.`;
+  } catch (e) {
+    msg.style.color = 'var(--bad)';
+    msg.textContent = e instanceof SyntaxError ? 'The pasted text is not valid JSON. Copy the plan again from the Server Sizer.' : e.message;
+  }
+});
+bindFields(); renderVolumes(); update();
+</script>
+
+</body></html>
