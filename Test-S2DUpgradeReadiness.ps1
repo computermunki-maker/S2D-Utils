@@ -288,6 +288,26 @@ function Get-VolKind($Vol) {
     return 'mirror2'
 }
 
+function Get-VolMirrorCopies($Vol) {
+    # Copies in the mirror tier (tiered volumes), otherwise the volume's own copy count
+    $mt = @(Get-VolTiers $Vol | Where-Object { $_.Res -eq 'Mirror' })
+    if ($mt.Count) { return [int](($mt | Measure-Object Copies -Maximum).Maximum) }
+    return [int]$Vol.Copies
+}
+
+function Get-VolKindLabel($Vol) {
+    $k = Get-VolKind $Vol
+    switch ($k) {
+        'nested2'   { 'Nested two-way mirror' }
+        'nestedmap' { 'Nested mirror-accelerated parity' }
+        'map'       { 'Mirror-accelerated parity (mirror x' + (Get-VolMirrorCopies $Vol) + ' + parity)' }
+        'mirror3'   { 'Three-way mirror' }
+        'parity2'   { 'Parity' }
+        'simple'    { 'Simple (no resiliency)' }
+        default     { 'Two-way mirror' }
+    }
+}
+
 function Get-VolPotentialBytes($Vol) {
     # Worst-case pool footprint if the volume fills. Tiered volumes are summed per tier;
     # parity factors are approximations (single parity ~1.5x, nested parity ~2.5x).
@@ -1628,7 +1648,7 @@ function New-TopologySvg($Cluster, $NodeData) {
         $csv = @(Get-Arr $Cluster.Csv | Where-Object { $_.Name -match [regex]::Escape($vol.FriendlyName) })
         $vinf = @(Get-Arr $Cluster.VolumeInfo | Where-Object { $_.VirtualDisk -eq $vol.FriendlyName })
         $fmt = ''; if ($vinf.Count -and $vinf[0].FileSystem) { $fmt = '  |  ' + ($vinf[0].FileSystem -replace '^CSVFS_', '') }
-        $line2 = $vol.Resiliency + ' x' + $vol.Copies + $fmt + '  |  ' + (F0 ($vol.Size / 1GB)) + ' GB'
+        $line2 = (Get-VolKindLabel $vol) + $fmt + '  |  ' + (F0 ($vol.Size / 1GB)) + ' GB'
         if ($csv.Count -and $csv[0].Size -gt 0) { $line2 += '  |  ' + (F0 ($csv[0].Free / 1GB)) + ' GB free' }
         Add-SvgText $sb ($vx + 12) ($vy + 37) (Tx $line2 54) $Col.Muted 11
     }
@@ -1720,7 +1740,7 @@ function New-StorageSvg($Cluster) {
         $cx = $bx; $vi = 0
         $sum = 0.0
         foreach ($vol in ($vols | Sort-Object Footprint -Descending)) {
-            $fp = [double]$vol.Footprint; if ($fp -le 0) { $fp = [double]$vol.Size * [math]::Max(1.0, [double]$vol.Copies) }
+            $fp = [double]$vol.Footprint; if ($fp -le 0) { $fp = Get-VolPotentialBytes $vol }
             $sum += $fp
             $w = $bw * $fp / $p.Size
             $c = $palette[$vi % $palette.Count]
@@ -1742,13 +1762,13 @@ function New-StorageSvg($Cluster) {
         # legend
         $ly = $barY + 64; $vi = 0
         foreach ($vol in ($vols | Sort-Object Footprint -Descending)) {
-            $fp = [double]$vol.Footprint; if ($fp -le 0) { $fp = [double]$vol.Size * [math]::Max(1.0, [double]$vol.Copies) }
+            $fp = [double]$vol.Footprint; if ($fp -le 0) { $fp = Get-VolPotentialBytes $vol }
             $c = $palette[$vi % $palette.Count]
             Add-SvgRect $sb $bx ($ly - 10) 12 12 $c 'none' 0 2
             $vinf = @(Get-Arr $Cluster.VolumeInfo | Where-Object { $_.VirtualDisk -eq $vol.FriendlyName })
             $fmt = ''; if ($vinf.Count -and $vinf[0].FileSystem) { $fmt = ', ' + $vinf[0].FileSystem + ' ' + ([int]$vinf[0].AllocationUnit / 1024) + ' KB' }
             $fdTxt = ''; if ($vol.FaultDomain) { $fdTxt = ', fault domain ' + $vol.FaultDomain }
-            Add-SvgText $sb ($bx + 20) $ly ((Tx $vol.FriendlyName) + '   ' + (Tx ($vol.Resiliency + ' x' + $vol.Copies + $fdTxt + $fmt)) + '   ' + (F0 ($vol.Size / 1GB)) + ' GB usable, ' + (F0 ($fp / 1GB)) + ' GB footprint') $Col.Text 11.5
+            Add-SvgText $sb ($bx + 20) $ly ((Tx $vol.FriendlyName) + '   ' + (Tx ((Get-VolKindLabel $vol) + ', ' + $vol.Copies + ' copies' + $fdTxt + $fmt)) + '   ' + (F0 ($vol.Size / 1GB)) + ' GB usable, ' + (F0 ($fp / 1GB)) + ' GB footprint') $Col.Text 11.5
             $ly += 20; $vi++
         }
     }
@@ -1883,7 +1903,7 @@ function New-StackSvg($Cluster, $NodeData) {
         # virtual disk
         Add-SvgRect $sb $cx[2] $y $cw $h $Col.Panel $vc 1.2 6
         Add-SvgText $sb ($cx[2] + 10) ($y + 18) (Tx $v.FriendlyName 28) $Col.Text 12.5 '700'
-        Add-SvgText $sb ($cx[2] + 10) ($y + 35) (Tx ($v.Resiliency + ' x' + $v.Copies + ', tolerates ' + $v.Redundancy)) $(if ($fdBad) { $Col.Fail } else { $Col.Text }) 11.5
+        Add-SvgText $sb ($cx[2] + 10) ($y + 35) (Tx ((Get-VolKindLabel $v) + ', tolerates ' + $v.Redundancy) 34) $(if ($fdBad) { $Col.Fail } else { $Col.Text }) 11.5
         Add-SvgText $sb ($cx[2] + 10) ($y + 50) (Tx ('FD ' + $v.FaultDomain + ', ' + $v.Columns + ' col, ' + $v.Provisioning) 34) $(if ($fdBad) { $Col.Fail } else { $Col.Muted }) 11
         Add-SvgText $sb ($cx[2] + 10) ($y + 65) ((F0 ($v.Size / 1GB)) + ' GB usable / ' + (F0 ($v.Footprint / 1GB)) + ' GB pool') $Col.Muted 11
         if ($v.Tiers) { Add-SvgText $sb ($cx[2] + 10) ($y + 80) (Tx ('Tiers: ' + $v.Tiers) 34) $Col.Muted 10.5 }
@@ -2049,14 +2069,18 @@ function New-ResiliencySvg($Cluster) {
     [void]$sb.Append('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + $W + ' ' + (Rn $H) + '" font-family="Segoe UI, system-ui, sans-serif">')
     $y0 = 16
     foreach ($v in $vols) {
-        $copies = [int]$v.Copies; if ($copies -lt 1) { $copies = 1 }
-        $isParity = ([string]$v.Resiliency -match 'Parity') -and ([string]$v.Resiliency -notmatch 'Mirror')
+        $vk = Get-VolKind $v
+        $isMap = ($vk -eq 'map' -or $vk -eq 'nestedmap')
+        $copies = Get-VolMirrorCopies $v; if ($copies -lt 1) { $copies = 1 }
+        $isParity = ($vk -eq 'parity2')
         $perNode = @(); for ($i = 0; $i -lt $N; $i++) { $perNode += 0 }
         if (-not $isParity) { for ($c = 0; $c -lt $copies; $c++) { $perNode[$c % $N]++ } }
         $maxPer = ($perNode | Measure-Object -Maximum).Maximum
-        $nested = ($N -eq 2 -and $copies -ge 4)
-        $kind = [string]$v.Resiliency + ' x' + $copies
-        if ($nested) { $kind = 'Nested two-way mirror (4 copies: 2 per server)' }
+        $nested = ($N -eq 2 -and ($vk -eq 'nested2' -or $vk -eq 'nestedmap'))
+        $kind = Get-VolKindLabel $v
+        if ($vk -eq 'nestedmap') { $kind = 'Nested mirror-accelerated parity (mirror tier: 4 copies, 2 per server; then nested parity)' }
+        elseif ($vk -eq 'map') { $kind = 'Mirror-accelerated parity (mirror tier x' + $copies + ', then parity)' }
+        elseif ($nested) { $kind = 'Nested two-way mirror (4 copies: 2 per server)' }
         elseif ($v.Resiliency -eq 'Mirror' -and $copies -eq 2) { $kind = 'Two-way mirror (2 copies: 1 per server)' }
         elseif ($v.Resiliency -eq 'Mirror' -and $copies -eq 3) { $kind = 'Three-way mirror (3 copies)' }
         $eff = 0; if ([double]$v.Footprint -gt 0) { $eff = [math]::Round(100 * [double]$v.Size / [double]$v.Footprint, 0) }
@@ -2089,7 +2113,7 @@ function New-ResiliencySvg($Cluster) {
                 for ($k = 0; $k -lt $perNode[$i]; $k++) {
                     $cc = $copyCol[$i % $copyCol.Count][[math]::Min($k, 1)]
                     Add-SvgRect $sb ($nx + 12) $cy ($nodeW - 40) 30 $cc 'none' 0 4
-                    Add-SvgText $sb ($nx + 22) ($cy + 20) ('Copy ' + ($copyIdx + 1) + $(if ($perNode[$i] -gt 1) { $(if ($k -eq 0) { '  (drive set A)' } else { '  (drive set B - different drives)' }) } else { '  (complete copy of the volume)' })) '#0f1419' 11.5 '700'
+                    Add-SvgText $sb ($nx + 22) ($cy + 20) ('Copy ' + ($copyIdx + 1) + $(if ($perNode[$i] -gt 1) { $(if ($k -eq 0) { '  (drive set A)' } else { '  (drive set B - different drives)' }) } elseif ($isMap) { '  (mirror tier copy)' } else { '  (complete copy of the volume)' })) '#0f1419' 11.5 '700'
                     $mine += $cy
                     $copyRects += , @(($nx + 12 + ($nodeW - 40)), ($cy + 15), $i, ($nx + 12))
                     $copyIdx++; $cy += 38
@@ -2127,6 +2151,9 @@ function New-ResiliencySvg($Cluster) {
                     Add-SvgText $sb (($a[0] + 14 + $b[3]) / 2) ($a[1] + 14) 'across servers' $Col.Muted 10 '600' 'middle'
                 }
             }
+        }
+        if ($isMap) {
+            Add-SvgText $sb ($M + 16) ($ny + $nh + 38) 'Copies shown are the mirror tier (new writes). Colder data rotates into the parity tier, which has the same fault tolerance but is slower to read and rewrite.' $Col.Muted 11
         }
         if ($nested) {
             Add-SvgText $sb ($M + 16) ($ny + $nh + 22) 'Nested: each server holds two copies on different drives (mirror within the server), and the servers mirror each other.' $Col.Muted 11
