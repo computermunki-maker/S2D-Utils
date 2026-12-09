@@ -46,7 +46,11 @@ It writes two files:
 - **Networks** - function of each network (management, heartbeat, SMB/S2D from live SMB connections, RDMA,
   live migration order, VM switch), RDMA/PFC/DCBX, SET risk, inbox drivers
 - **Storage** - pool/virtual disk/physical disk health, storage jobs, Health Service faults, reserve capacity,
-  resiliency + fault domain per volume, volume format, pool settings (RetireMissingPhysicalDisks), drive symmetry
+  resiliency + fault domain per volume (nested mirror and nested mirror-accelerated parity recognised), volume format,
+  pool settings (RetireMissingPhysicalDisks), drive symmetry, thin overcommit (worst-case footprint summed per tier).
+  Cache: tier type (none / hybrid / all-flash), cache-to-capacity binding ratio per node, cache hit/miss ratio per node
+  (5 s sample of the Cluster Storage Hybrid Disks counters), CSV in-memory block cache, and an advisory row for each
+  mirror-accelerated parity volume (prefer mirror for VM/VDI/RDS workloads)
 - **Hyper-V** - live migration auth (CredSSP vs Credential Guard on 2025), non-clustered VMs, VMs off CSV, local ISOs
 - **Domain controllers** - DC placement relative to the cluster (clustered, node-local, external)
 - **OS / health** - pending reboot, patch age, free space, BitLocker, power plan, problem devices, boot disk layout

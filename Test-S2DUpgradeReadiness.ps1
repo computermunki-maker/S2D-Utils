@@ -267,6 +267,45 @@ function Get-ShortName([string]$Name) {
     return $Name.Split('.')[0].ToUpperInvariant()
 }
 
+function Get-VolTiers($Vol) {
+    # Parse the collector's Tiers string: "Name (Media, Mirror x4, 500 GB); Name (Media, Parity x2, 2000 GB)"
+    foreach ($m in [regex]::Matches([string]$Vol.Tiers, '(Mirror|Parity)\s+x(\d+),\s*([\d.]+)\s*GB')) {
+        [pscustomobject]@{ Res = $m.Groups[1].Value; Copies = [int]$m.Groups[2].Value; SizeGB = [double]$m.Groups[3].Value }
+    }
+}
+
+function Get-VolKind($Vol) {
+    # mirror2 | mirror3 | nested2 | map | nestedmap | parity2 | simple
+    $t = @(Get-VolTiers $Vol)
+    $mir = @($t | Where-Object { $_.Res -eq 'Mirror' })
+    $par = @($t | Where-Object { $_.Res -eq 'Parity' })
+    $mirCopies = 0; if ($mir.Count) { $mirCopies = ($mir | Measure-Object Copies -Maximum).Maximum }
+    if ($mir.Count -and $par.Count) { if ($mirCopies -ge 4) { return 'nestedmap' } else { return 'map' } }
+    if ($mirCopies -ge 4 -or [int]$Vol.Copies -ge 4) { return 'nested2' }
+    if ($par.Count -or [string]$Vol.Resiliency -match 'Parity') { return 'parity2' }
+    if ([string]$Vol.Resiliency -eq 'Simple') { return 'simple' }
+    if ($mirCopies -eq 3 -or [int]$Vol.Copies -eq 3) { return 'mirror3' }
+    return 'mirror2'
+}
+
+function Get-VolPotentialBytes($Vol) {
+    # Worst-case pool footprint if the volume fills. Tiered volumes are summed per tier;
+    # parity factors are approximations (single parity ~1.5x, nested parity ~2.5x).
+    $t = @(Get-VolTiers $Vol)
+    if ($t.Count) {
+        $sum = 0.0
+        foreach ($x in $t) {
+            $f = [double][math]::Max(1, $x.Copies)
+            if ($x.Res -eq 'Parity') { $f = $(if ($x.Copies -ge 2) { 2.5 } else { 1.5 }) }
+            $sum += $x.SizeGB * 1GB * $f
+        }
+        return $sum
+    }
+    $c = [math]::Max(1.0, [double]$Vol.Copies)
+    if ([string]$Vol.Resiliency -eq 'Parity') { $c = 1.5 }
+    return [double]$Vol.Size * $c
+}
+
 # ---------------------------------------------------------------------------
 # Remote collectors
 # ---------------------------------------------------------------------------
@@ -393,6 +432,8 @@ $ClusterCollector = {
     if ($s2d) {
         $o.S2D = [pscustomobject]@{ State = [string]$s2d.State; CacheState = [string]$s2d.CacheState; CacheModeSSD = [string]$s2d.CacheModeSSD; CacheModeHDD = [string]$s2d.CacheModeHDD }
     }
+    $o.CsvBlockCacheMB = $null
+    try { $o.CsvBlockCacheMB = [int](Get-Cluster).BlockCacheSize } catch { }
 
     # Domain controllers (for "are all DCs on this cluster?" check)
     $o.DomainControllers = @()
@@ -842,6 +883,20 @@ $NodeCollector = {
         $hasDev = @(Get-CimInstance Win32_PnPEntity -Filter "PNPDeviceID LIKE 'ACPI\\IPI0001%'").Count -gt 0
         $o.Bmc = [pscustomobject]@{ Source = $(if ($hasDev) { 'IPMI device present, driver not responding' } else { 'No IPMI device' }); Vendor = ''; ManufacturerId = 0; FirmwareVersion = ''; IpmiVersion = ''; Channel = $null; IPAddress = ''; IPSource = ''; Subnet = ''; Gateway = ''; MAC = ''; Vlan = '' }
     }
+
+    # S2D cache hit/miss sample (counter set only exists when S2D binds a cache tier)
+    $o.CacheCounters = $false; $o.CacheHitReadsSec = $null; $o.CacheMissReadsSec = $null
+    try {
+        $set = Get-Counter -ListSet 'Cluster Storage Hybrid Disks' -ErrorAction Stop
+        $paths = @($set.PathsWithInstances | Where-Object { $_ -match '\(_Total\)\\Cache (Hit|Miss) Reads/sec$' })
+        if ($paths.Count -eq 2) {
+            $smp = Get-Counter -Counter $paths -SampleInterval 1 -MaxSamples 5 -ErrorAction Stop
+            $all = @($smp | ForEach-Object { $_.CounterSamples })
+            $o.CacheCounters = $true
+            $o.CacheHitReadsSec  = [math]::Round((@($all | Where-Object { $_.Path -match 'Cache Hit Reads' })  | Measure-Object CookedValue -Average).Average, 1)
+            $o.CacheMissReadsSec = [math]::Round((@($all | Where-Object { $_.Path -match 'Cache Miss Reads' }) | Measure-Object CookedValue -Average).Average, 1)
+        }
+    } catch { }
 
     [pscustomobject]$o
 }
@@ -2184,11 +2239,8 @@ function New-SizingExport($Cluster, $NodeData, $ResultList) {
     # volumes (system volume excluded)
     $vols = @()
     foreach ($v in @(Get-Arr $Cluster.VirtualDisks | Where-Object { $_.FriendlyName -ne 'ClusterPerformanceHistory' })) {
-        $tiers = [string]$v.Tiers
-        $res = 'mirror2'
-        if ([int]$v.Copies -ge 4) { $res = $(if ($tiers -match 'Parity') { 'nestedmap' } else { 'nested2' }) }
-        elseif ([string]$v.Resiliency -match 'Parity') { $res = $(if ($tiers -match 'Mirror') { 'map' } else { 'parity2' }) }
-        elseif ([int]$v.Copies -eq 3) { $res = 'mirror3' }
+        $res = Get-VolKind $v
+        if ($res -eq 'simple') { $res = 'mirror2' }
         $vi = @(Get-Arr $Cluster.VolumeInfo | Where-Object { $_.VirtualDisk -eq $v.FriendlyName })
         $fs = 'ReFS'; if ($vi.Count -and [string]$vi[0].FileSystem -notmatch 'ReFS') { $fs = 'NTFS' }
         $vols += [ordered]@{ name = [string]$v.FriendlyName; size = [math]::Floor([double]$v.Size / 1GB); unit = 'GiB'; res = $res; mirror = 20; fs = $fs; prov = $(if ([string]$v.Provisioning -eq 'Thin') { 'Thin' } else { 'Fixed' }) }
@@ -2661,6 +2713,59 @@ if ($cl) {
     } else {
         if ($cl.S2D) { Add-Result 'Storage' 'S2D cache' 'Cluster' 'INFO' ('State ' + $cl.S2D.State + ', cache ' + $cl.S2D.CacheState + ', SSD mode ' + $cl.S2D.CacheModeSSD + ', HDD mode ' + $cl.S2D.CacheModeHDD) }
 
+        # Cache tier layout: cache (Journal) drives vs capacity drives per node
+        $pdAll = @(Get-Arr $cl.PhysicalDisks | Where-Object { $_.Usage -ne 'Retired' -and -not $_.CanPool })
+        $capAll = @($pdAll | Where-Object { $_.Usage -ne 'Journal' })
+        $isHybrid = @($capAll | Where-Object { $_.MediaType -eq 'HDD' }).Count -gt 0
+        $hasCache = @($pdAll | Where-Object { $_.Usage -eq 'Journal' }).Count -gt 0
+        if (-not $hasCache) {
+            Add-Result 'Storage' 'S2D cache tier' 'Cluster' 'INFO' 'No cache drives bound (single media type). All reads and writes go straight to the capacity drives - cache hit/miss does not apply.'
+        } else {
+            Add-Result 'Storage' 'S2D cache tier' 'Cluster' 'INFO' $(if ($isHybrid) { 'Hybrid (flash cache in front of HDD): cache serves reads and writes, so read misses land on HDD.' } else { 'All-flash: cache serves writes only by default; reads go to capacity flash, so read misses are cheap.' })
+            foreach ($g in @($pdAll | Group-Object Node)) {
+                $cc = @($g.Group | Where-Object { $_.Usage -eq 'Journal' }).Count
+                $kc = @($g.Group | Where-Object { $_.Usage -ne 'Journal' }).Count
+                if ($cc -eq 0) {
+                    Add-Result 'Storage' 'Cache binding ratio' $g.Name 'FAIL' ('No cache drives on this node, ' + $kc + ' capacity drives.') 'Every node needs the same cache drive count. Check for a failed or retired cache drive (Get-PhysicalDisk | Where Usage -eq Journal).'
+                } elseif ($kc % $cc -ne 0) {
+                    Add-Result 'Storage' 'Cache binding ratio' $g.Name 'WARN' ($cc.ToString() + ' cache : ' + $kc + ' capacity drives - capacity is not a multiple of cache, so bindings are uneven and some cache drives carry more load.') 'Make the capacity drive count a whole multiple of the cache drive count on every node.'
+                } else {
+                    Add-Result 'Storage' 'Cache binding ratio' $g.Name 'PASS' ($cc.ToString() + ' cache : ' + $kc + ' capacity drives (' + ($kc / $cc) + ' per cache drive).')
+                }
+            }
+            # Hit ratio from the 5-second node samples
+            foreach ($nd in $Nodes) {
+                if (-not $nd.CacheCounters) { continue }
+                $tot = [double]$nd.CacheHitReadsSec + [double]$nd.CacheMissReadsSec
+                $txt = 'Cache hit reads ' + $nd.CacheHitReadsSec + '/s, miss reads ' + $nd.CacheMissReadsSec + '/s (5 s sample)'
+                if ($tot -lt 20) { Add-Result 'Storage' 'Cache hit ratio' $nd.ComputerName 'INFO' ($txt + ' - too little read load to judge.') 'Re-run during a busy period, or use Get-ClusterPerformanceHistory for trends.'; continue }
+                $pct = [math]::Round(100 * [double]$nd.CacheHitReadsSec / $tot, 0)
+                $txt += ' = ' + $pct + '% hit'
+                if ($isHybrid -and $pct -lt 80) {
+                    Add-Result 'Storage' 'Cache hit ratio' $nd.ComputerName 'WARN' ($txt + '. Misses are HDD reads.') 'Working set likely exceeds the cache: add/upsize cache drives (rule of thumb ~10% of capacity), raise the CSV block cache, or move hot VMs to faster storage. Confirm with a longer sample first.'
+                } else {
+                    Add-Result 'Storage' 'Cache hit ratio' $nd.ComputerName $(if ($isHybrid) { 'PASS' } else { 'INFO' }) ($txt + $(if (-not $isHybrid) { ' (all-flash: misses read from capacity flash).' } else { '' }))
+                }
+            }
+        }
+
+        # CSV in-memory read cache
+        if ($null -ne $cl.CsvBlockCacheMB) {
+            if ([int]$cl.CsvBlockCacheMB -eq 0) {
+                Add-Result 'Storage' 'CSV block cache' 'Cluster' $(if ($isHybrid) { 'WARN' } else { 'INFO' }) 'CSV in-memory read cache is disabled (BlockCacheSize = 0).' '(Get-Cluster).BlockCacheSize = 1024  # MB of host RAM per node; size to spare memory.'
+            } else {
+                Add-Result 'Storage' 'CSV block cache' 'Cluster' 'PASS' ('CSV in-memory read cache ' + $cl.CsvBlockCacheMB + ' MB per node.')
+            }
+        }
+
+        # Mirror-accelerated parity volumes
+        foreach ($v in @(Get-Arr $cl.VirtualDisks)) {
+            $k = Get-VolKind $v
+            if ($k -notin 'map', 'nestedmap') { continue }
+            $kn = $(if ($k -eq 'nestedmap') { 'Nested mirror-accelerated parity' } else { 'Mirror-accelerated parity' })
+            Add-Result 'Storage' 'Mirror-accelerated parity' 'Cluster' 'INFO' ($v.FriendlyName + ': ' + $kn + ' (' + $v.Tiers + ').') 'Fine for backup/archive and sequential data. For VM, VDI or RDS workloads prefer mirror (or nested mirror on 2 nodes): data rotated into the parity tier is slower to read and rewrite. Keep the mirror tier larger than the active working set.'
+        }
+
         foreach ($p in @(Get-Arr $cl.Pools)) {
             if ($p.HealthStatus -eq 'Healthy' -and $p.OperationalStatus -eq 'OK' -and -not $p.IsReadOnly) {
                 Add-Result 'Storage' 'Pool health' 'Cluster' 'PASS' ($p.FriendlyName + ' Healthy, version ' + $p.Version)
@@ -2708,8 +2813,8 @@ if ($cl) {
 
         # Redundancy during node maintenance (one consolidated row)
         $vdAll = @(Get-Arr $cl.VirtualDisks)
-        $twoWay = @($vdAll | Where-Object { $_.FriendlyName -ne 'ClusterPerformanceHistory' -and $_.Resiliency -eq 'Mirror' -and [int]$_.Copies -le 2 } | ForEach-Object { $_.FriendlyName })
-        $nested = @($vdAll | Where-Object { $_.FriendlyName -ne 'ClusterPerformanceHistory' -and ([int]$_.Copies -ge 4 -or ([int]$_.Redundancy -ge 3 -and $nodeCount -eq 2)) } | ForEach-Object { $_.FriendlyName })
+        $twoWay = @($vdAll | Where-Object { $_.FriendlyName -ne 'ClusterPerformanceHistory' -and (Get-VolKind $_) -eq 'mirror2' } | ForEach-Object { $_.FriendlyName })
+        $nested = @($vdAll | Where-Object { $_.FriendlyName -ne 'ClusterPerformanceHistory' -and ((Get-VolKind $_) -in 'nested2', 'nestedmap' -or ([int]$_.Redundancy -ge 3 -and $nodeCount -eq 2)) } | ForEach-Object { $_.FriendlyName })
         if ($nodeCount -eq 2 -and $twoWay.Count) {
             $upFix = 'Upgrade one node at a time. After the first node rejoins, wait until Get-StorageJob returns nothing and Get-VirtualDisk shows every volume Healthy/OK BEFORE draining the second node. Have verified backups for the window.'
             if ($curBuild -ge 17763) { $upFix += ' Longer term on 2019+: nested resiliency (nested two-way mirror) keeps a second copy on the surviving node, so one node down plus one drive failure no longer loses data - but usable capacity drops from 50% to 25% of raw (4 copies), so it needs a pool with plenty of headroom.' }
@@ -2770,9 +2875,7 @@ if ($cl) {
             } else {
                 Add-Result 'Storage' 'Volume resiliency' 'Cluster' 'PASS' ($v.FriendlyName + ': ' + $layout)
             }
-            $copies = [math]::Max(1.0, [double]$v.Copies)
-            if ($v.Resiliency -eq 'Parity') { $copies = 1.5 }
-            $potential += [double]$v.Size * $copies
+            $potential += Get-VolPotentialBytes $v
         }
         if ($poolSize -gt 0 -and $potential -gt $poolSize) {
             Add-Result 'Storage' 'Pool overcommit (thin)' 'Cluster' 'WARN' ('Volumes could grow to ' + [math]::Round($potential / 1TB, 1) + ' TB of footprint on a ' + [math]::Round($poolSize / 1TB, 1) + ' TB pool.') 'Thin volumes are overcommitted; monitor pool free space closely during maintenance (repairs need headroom).'
